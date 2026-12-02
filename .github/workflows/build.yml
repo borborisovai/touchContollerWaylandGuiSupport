@@ -43,6 +43,15 @@ jobs:
             echo "$LISTING" | grep -qx "$entry" || fail "missing jar entry" "$entry is not inside $JAR"
           done
 
+          MOD_JSON=$(unzip -p "$JAR" fabric.mod.json)
+          MIXIN_CONFIG=$(unzip -p "$JAR" touchcontroller-gui.client.mixins.json)
+          REFMAP=$(echo "$LISTING" | grep -E 'refmap.*\.json$' | head -n1)
+
+          # Annotations are readable through the REST API, which helps when logs are not.
+          echo "::notice title=jar entries::$(echo "$LISTING" | tr '\n' ' ' | cut -c1-2500)"
+          echo "::notice title=fabric.mod.json::$(echo "$MOD_JSON" | tr -d '\n' | tr -s ' ' | cut -c1-2500)"
+          echo "::notice title=mixin config::$(echo "$MIXIN_CONFIG" | tr -d '\n' | tr -s ' ' | cut -c1-2500)"
+
           unzip -p "$JAR" fabric.mod.json | grep -q '"version": "1.0.0"' \
             || fail "fabric.mod.json" 'the ${version} placeholder was not expanded'
 
@@ -64,9 +73,6 @@ jobs:
           unzip -p "$JAR" io/github/borborisovai/tcgui/mixin/WaylandPlatformMixin.class | grep -aq pollEvent \
             || fail "WaylandPlatformMixin" 'the pollEvent injection point was not preserved'
 
-          REFMAP=$(echo "$LISTING" | grep -E 'refmap.*\.json$' | head -n1)
-          MOD_JSON=$(unzip -p "$JAR" fabric.mod.json)
-          MIXIN_CONFIG=$(unzip -p "$JAR" touchcontroller-gui.client.mixins.json)
           echo "jar verified: $JAR (refmap: ${REFMAP:-none})"
 
           {
@@ -85,10 +91,6 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-          # Annotations are readable through the REST API, which helps when logs are not.
-          echo "::notice title=jar entries::$(echo "$LISTING" | tr '\n' ' ' | cut -c1-2500)"
-          echo "::notice title=fabric.mod.json::$(echo "$MOD_JSON" | tr -d '\n' | tr -s ' ' | cut -c1-2500)"
-          echo "::notice title=mixin config::$(echo "$MIXIN_CONFIG" | tr -d '\n' | tr -s ' ' | cut -c1-2500)"
       - name: capture build artifacts
         uses: actions/upload-artifact@v7
         with:

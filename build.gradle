@@ -2,6 +2,13 @@ plugins {
 	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
 }
 
+version = project.mod_version
+group = project.maven_group
+
+base {
+	archivesName = project.archives_base_name
+}
+
 repositories {
 	// Loom adds the essential maven repositories (Fabric, Minecraft libraries) automatically.
 	// TouchController is NOT a compile time dependency: the mod observes TouchController's
