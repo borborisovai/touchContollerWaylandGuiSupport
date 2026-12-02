@@ -52,12 +52,13 @@ opened the inventory) is ignored until released, so it cannot click inside the n
 
 ## Build
 
+Building needs **JDK 25** (Fabric Loom 1.19 is compiled for it); the mod itself targets Java 21, which is what
+Minecraft 1.21.1 runs on.
+
 ```bash
 ./gradlew build   # build/libs/touchcontroller-wayland-gui-support-1.0.0.jar
 ./gradlew test    # unit tests of the touch -> mouse logic
 ```
-
-JDK 21 or newer is required.
 
 ## Limitations
 
