@@ -1,0 +1,16 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"package": "io.github.borborisovai.tcgui.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"plugin": "io.github.borborisovai.tcgui.mixin.TouchControllerGuiMixinPlugin",
+	"mixins": [
+	],
+	"client": [
+		"MouseAccessor",
+		"WaylandPlatformMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}
