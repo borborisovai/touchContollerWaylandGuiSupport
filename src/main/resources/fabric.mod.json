@@ -1,0 +1,36 @@
+{
+	"schemaVersion": 1,
+	"id": "touchcontroller-gui",
+	"version": "${version}",
+	"name": "TouchController Wayland GUI Support",
+	"description": "Adds touch input to vanilla Minecraft GUIs (inventories, buttons, menus) on Wayland by reusing TouchController's native Wayland touch handling.",
+	"authors": [
+		"borborisovai"
+	],
+	"contact": {
+		"homepage": "https://github.com/borborisovai/touchContollerWaylandGuiSupport",
+		"sources": "https://github.com/borborisovai/touchContollerWaylandGuiSupport",
+		"issues": "https://github.com/borborisovai/touchContollerWaylandGuiSupport/issues"
+	},
+	"license": "LGPL-3.0-or-later",
+	"icon": "assets/touchcontroller-gui/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"io.github.borborisovai.tcgui.TouchControllerGuiClient"
+		]
+	},
+	"mixins": [
+		{
+			"config": "touchcontroller-gui.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.16.0",
+		"minecraft": "~1.21.1",
+		"java": ">=21",
+		"fabric-api": "*",
+		"touchcontroller": "*"
+	}
+}

@@ -1,0 +1,298 @@
+package io.github.borborisovai.tcgui.input;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Exercises the touch &rarr; mouse state machine against a recording {@link GuiMouseTarget},
+ * without any Minecraft class involved.
+ */
+class TouchGuiControllerTest {
+	private static final TouchSettings DEFAULT_SETTINGS =
+			new TouchSettings(true, true, true, 1.0F, 0, false);
+
+	private final FakeTarget target = new FakeTarget();
+	private TouchGuiController controller;
+
+	@BeforeEach
+	void setUp() {
+		target.events.clear();
+		target.screen = new Object();
+		target.overlay = false;
+		target.failOnPress = false;
+		controller = new TouchGuiController(target, DEFAULT_SETTINGS);
+	}
+
+	@Test
+	void touchDownMovesAndReleasesLikeAMouse() {
+		controller.onPointerTracked(1, 0.5f, 0.25f);
+
+		assertEquals(List.of(
+				"cursor 0.5 0.25",
+				"press 200.0 50.0 0"), target.events);
+
+		controller.onPointerTracked(1, 0.75f, 0.25f);
+
+		assertEquals(List.of(
+				"cursor 0.5 0.25",
+				"press 200.0 50.0 0",
+				"cursor 0.75 0.25",
+				"move 300.0 50.0",
+				"drag 300.0 50.0 0 100.0 0.0"), target.events);
+
+		controller.onPointerRemoved(1);
+
+		assertEquals(List.of(
+				"cursor 0.5 0.25",
+				"press 200.0 50.0 0",
+				"cursor 0.75 0.25",
+				"move 300.0 50.0",
+				"drag 300.0 50.0 0 100.0 0.0",
+				"release 300.0 50.0 0"), target.events);
+	}
+
+	@Test
+	void untouchedFingerDoesNotProduceADrag() {
+		controller.onPointerTracked(1, 0.5f, 0.5f);
+		controller.onPointerTracked(1, 0.5f, 0.5f);
+
+		// The cursor update is idempotent, but a finger that did not move must not drag.
+		assertEquals(List.of(
+				"cursor 0.5 0.5",
+				"press 200.0 100.0 0",
+				"cursor 0.5 0.5"), target.events);
+	}
+
+	@Test
+	void nothingHappensWithoutAnOpenScreen() {
+		target.screen = null;
+
+		controller.onPointerTracked(1, 0.5f, 0.5f);
+		controller.onPointerRemoved(1);
+
+		assertEquals(List.of(), target.events);
+	}
+
+	@Test
+	void overlayBlocksInput() {
+		target.overlay = true;
+
+		controller.onPointerTracked(1, 0.5f, 0.5f);
+
+		assertEquals(List.of(), target.events);
+	}
+
+	/** The finger that opened the screen (a TouchController button) must not click inside it. */
+	@Test
+	void fingerThatWasAlreadyDownWhenTheScreenAppearsIsIgnored() {
+		target.screen = null;
+		controller.onPointerTracked(1, 0.5f, 0.5f);
+
+		target.screen = new Object();
+		controller.onPointerTracked(1, 0.5f, 0.5f);
+		controller.onPointerTracked(1, 0.7f, 0.5f);
+		controller.onPointerRemoved(1);
+
+		assertEquals(List.of(), target.events);
+		assertTrue(controller.getPointers().isEmpty());
+	}
+
+	@Test
+	void secondFingerScrolls() {
+		controller.onPointerTracked(1, 0.5f, 0.5f);
+		controller.onPointerTracked(2, 0.5f, 0.5f);
+		controller.onPointerTracked(2, 0.5f, 0.75f);
+
+		assertEquals(List.of(
+				"cursor 0.5 0.5",
+				"press 200.0 100.0 0",
+				// a quarter of the window height (200 px) = 50 scaled px = 2.5 wheel notches
+				"scroll 200.0 100.0 0.0 2.5"), target.events);
+	}
+
+	@Test
+	void secondFingerCanScrollBackAndForth() {
+		controller.onPointerTracked(1, 0.5f, 0.5f);
+		controller.onPointerTracked(2, 0.5f, 0.5f);
+		controller.onPointerTracked(2, 0.5f, 0.375f);
+
+		assertEquals("scroll 200.0 100.0 0.0 -1.25", target.events.get(target.events.size() - 1));
+	}
+
+	@Test
+	void twoFingerScrollCanBeDisabled() {
+		controller = new TouchGuiController(target,
+				new TouchSettings(true, true, false, 1.0F, 0, false));
+
+		controller.onPointerTracked(1, 0.5f, 0.5f);
+		controller.onPointerTracked(2, 0.5f, 0.5f);
+		controller.onPointerTracked(2, 0.5f, 0.75f);
+
+		assertEquals(List.of(
+				"cursor 0.5 0.5",
+				"press 200.0 100.0 0"), target.events);
+	}
+
+	@Test
+	void virtualCursorMovementCanBeDisabled() {
+		controller = new TouchGuiController(target,
+				new TouchSettings(true, false, true, 1.0F, 0, false));
+
+		controller.onPointerTracked(1, 0.5f, 0.5f);
+
+		assertEquals(List.of("press 200.0 100.0 0"), target.events);
+		assertNull(target.cursorX);
+	}
+
+	@Test
+	void releaseIsSkippedWhenTheScreenWasReplaced() {
+		controller.onPointerTracked(1, 0.5f, 0.5f);
+		target.screen = new Object();
+
+		controller.onPointerRemoved(1);
+
+		assertEquals(List.of(
+				"cursor 0.5 0.5",
+				"press 200.0 100.0 0"), target.events);
+	}
+
+	@Test
+	void clientTickForgetsAScreenThatWasClosed() {
+		controller.onPointerTracked(1, 0.5f, 0.5f);
+		target.screen = null;
+		controller.onClientTick();
+
+		// The finger is still down: moving it must not click anything.
+		controller.onPointerTracked(1, 0.6f, 0.5f);
+		controller.onPointerRemoved(1);
+
+		assertEquals(List.of(
+				"cursor 0.5 0.5",
+				"press 200.0 100.0 0"), target.events);
+	}
+
+	@Test
+	void clearingThePointersReleasesAndForgetsThem() {
+		controller.onPointerTracked(1, 0.5f, 0.5f);
+
+		controller.onPointersCleared();
+		assertEquals(List.of(
+				"cursor 0.5 0.5",
+				"press 200.0 100.0 0",
+				"release 200.0 100.0 0"), target.events);
+		assertTrue(controller.getPointers().isEmpty());
+
+		// A new touch of the same id is a fresh press again.
+		controller.onPointerTracked(1, 0.5f, 0.5f);
+		assertEquals("press 200.0 100.0 0", target.events.get(target.events.size() - 1));
+	}
+
+	@Test
+	void disabledModDoesNothing() {
+		controller = new TouchGuiController(target,
+				new TouchSettings(false, true, true, 1.0F, 0, false));
+
+		controller.onPointerTracked(1, 0.5f, 0.5f);
+		controller.onPointerRemoved(1);
+
+		assertEquals(List.of(), target.events);
+	}
+
+	@Test
+	void clickButtonIsClampedToWhatGlfwKnows() {
+		controller = new TouchGuiController(target,
+				new TouchSettings(true, false, true, 1.0F, 9, false));
+
+		controller.onPointerTracked(1, 0.5f, 0.5f);
+
+		assertEquals("press 200.0 100.0 2", target.events.get(0));
+	}
+
+	@Test
+	void coordinatesOutsideTheWindowAreClamped() {
+		controller.onPointerTracked(1, 4.0f, -2.0f);
+
+		assertEquals("press 400.0 0.0 0", target.events.get(1));
+	}
+
+	@Test
+	void aBrokenScreenMustNotBreakTheMod() {
+		target.failOnPress = true;
+
+		assertDoesNotThrow(() -> controller.onPointerTracked(1, 0.5f, 0.5f));
+		assertDoesNotThrow(() -> controller.onPointerRemoved(1));
+	}
+
+	/** Records every call the controller makes, and can simulate a throwing screen. */
+	private static final class FakeTarget implements GuiMouseTarget {
+		private final List<String> events = new ArrayList<>();
+		private Object screen = new Object();
+		private boolean overlay;
+		private boolean failOnPress;
+		private Double cursorX;
+		private Double cursorY;
+
+		@Override
+		public Object currentScreen() {
+			return screen;
+		}
+
+		@Override
+		public boolean overlayActive() {
+			return overlay;
+		}
+
+		@Override
+		public double scaledWidth() {
+			return 400.0D;
+		}
+
+		@Override
+		public double scaledHeight() {
+			return 200.0D;
+		}
+
+		@Override
+		public void moveCursor(double normX, double normY) {
+			cursorX = normX;
+			cursorY = normY;
+			events.add("cursor " + normX + " " + normY);
+		}
+
+		@Override
+		public void press(double x, double y, int button) {
+			if (failOnPress) {
+				throw new IllegalStateException("screen exploded");
+			}
+			events.add("press " + x + " " + y + " " + button);
+		}
+
+		@Override
+		public void move(double x, double y) {
+			events.add("move " + x + " " + y);
+		}
+
+		@Override
+		public void drag(double x, double y, int button, double deltaX, double deltaY) {
+			events.add("drag " + x + " " + y + " " + button + " " + deltaX + " " + deltaY);
+		}
+
+		@Override
+		public void release(double x, double y, int button) {
+			events.add("release " + x + " " + y + " " + button);
+		}
+
+		@Override
+		public void scroll(double x, double y, double horizontalAmount, double verticalAmount) {
+			events.add("scroll " + x + " " + y + " " + horizontalAmount + " " + verticalAmount);
+		}
+	}
+}
