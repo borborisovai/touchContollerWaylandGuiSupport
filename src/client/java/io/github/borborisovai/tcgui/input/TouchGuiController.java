@@ -65,6 +65,13 @@ public final class TouchGuiController {
 
 		MinecraftClient client = MinecraftClient.getInstance();
 		Screen screen = client.currentScreen;
+
+		if (config.debugLogging) {
+			TouchControllerGuiClient.LOGGER.debug("Touch {} {} at ({}, {}), screen={}", pointer,
+					newPointer ? "down" : "move", normX, normY,
+					screen == null ? "none" : screen.getClass().getSimpleName());
+		}
+
 		if (!config.enabled || screen == null || client.getOverlay() != null) {
 			return;
 		}
@@ -135,7 +142,7 @@ public final class TouchGuiController {
 
 			double x = lastScaledX;
 			double y = lastScaledY;
-			int button = config.clickButton;
+			int button = button();
 			dispatch("mouseClicked", () -> screen.mouseClicked(x, y, button));
 
 			if (config.debugLogging) {
@@ -161,7 +168,7 @@ public final class TouchGuiController {
 			return;
 		}
 
-		int button = config.clickButton;
+		int button = button();
 		dispatch("mouseMoved", () -> screen.mouseMoved(x, y));
 		dispatch("mouseDragged", () -> screen.mouseDragged(x, y, button, deltaX, deltaY));
 	}
@@ -173,8 +180,8 @@ public final class TouchGuiController {
 			return;
 		}
 
-		double x = scaledX(client, normX);
-		double y = scaledY(client, normY);
+		double x = lastScaledX;
+		double y = lastScaledY;
 		// Finger moving down drags the content down, i.e. scrolls the list "up" - the same
 		// direction a positive wheel amount has in ScrollableWidget#mouseScrolled.
 		double amount = delta * client.getWindow().getScaledHeight()
@@ -193,7 +200,7 @@ public final class TouchGuiController {
 		if (config.enabled && screen != null && client.currentScreen == screen) {
 			double x = lastScaledX;
 			double y = lastScaledY;
-			int button = config.clickButton;
+			int button = button();
 			dispatch("mouseReleased", () -> screen.mouseReleased(x, y, button));
 		}
 
@@ -226,6 +233,11 @@ public final class TouchGuiController {
 
 	private static double clamp01(double value) {
 		return value < 0.0D ? 0.0D : Math.min(value, 1.0D);
+	}
+
+	/** Mouse button a touch emulates, clamped to what GLFW knows (0 = left, 1 = right, 2 = middle). */
+	private int button() {
+		return Math.max(0, Math.min(config.clickButton, 2));
 	}
 
 	/**
