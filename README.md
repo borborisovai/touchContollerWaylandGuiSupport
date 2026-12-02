@@ -1,6 +1,6 @@
 # TouchController Wayland GUI Support
 
-** RU / [EN](#english) **
+**RU** · [English](#english)
 
 Вспомогательный мод для [Minecraft 1.21.1 (Fabric)](https://fabricmc.net/) + [TouchController](https://github.com/TouchController/TouchController/),
 который включает сенсорное управление в **стандартных GUI игры** (инвентарь, верстак, сундуки, меню настроек, чат, кнопки и т.д.) на **Wayland**.
@@ -49,6 +49,29 @@ wl_touch (композитор)
 Палец, который **уже лежал на экране** в момент открытия GUI (например, палец, которым нажали
 кнопку инвентаря в TouchController), игнорируется до отпускания — случайных кликов в инвентаре не будет.
 
+Бонус: собственные экраны настроек TouchController (они построены на библиотеке `combine` и тоже
+принимают ввод через ванильные `mouseClicked`/`mouseMoved`/`mouseScrolled`) становятся
+сенсорными тоже.
+
+## Структура проекта
+
+| Файл | Роль |
+| --- | --- |
+| `input/TouchControllerBridge` | разбор сообщений TouchController (рефлексия), без Minecraft-классов |
+| `input/TouchGuiController` | конечный автомат «касание → мышь», без Minecraft-классов |
+| `input/GuiMouseTarget` | интерфейс «стороннего мира» (экран, координаты, курсор) |
+| `client/MinecraftGuiMouseTarget` | реализация `GuiMouseTarget` поверх `MinecraftClient`/`Screen` |
+| `mixin/WaylandPlatformMixin` | перехват `WaylandPlatform#pollEvent()` (`remap = false`) |
+| `mixin/MouseAccessor` | доступ к `Mouse#x`/`Mouse#y` (виртуальный курсор) |
+| `mixin/TouchControllerGuiMixinPlugin` | mixin пропускается, если TouchController нет/он изменился |
+| `render/TouchIndicatorRenderer` | кружок в точке касания |
+
+Логика, не зависящая от Minecraft, покрыта unit-тестами (`src/test/java`, JUnit 5):
+
+```bash
+./gradlew test
+```
+
 ## Установка
 
 1. Minecraft **1.21.1**, загрузчик **Fabric**.
@@ -77,10 +100,18 @@ wl_touch (композитор)
 
 ```bash
 ./gradlew build          # готовый мод: build/libs/touchcontroller-wayland-gui-support-*.jar
+./gradlew test           # unit-тесты логики касаний
 ./gradlew genSources     # (опционально) исходники Minecraft в IDEA
 ```
 
 Требуется JDK 21+ (проект собирается под `release 21`).
+В репозитории есть GitHub Actions workflow (`.github/workflows/build.yml`): он собирает мод,
+прогоняет тесты и дополнительно проверяет jar (наличие классов, подставленная версия в
+`fabric.mod.json`, ремаппинг mixin-аннотаций в intermediary-имена).
+
+Порт на другую версию Minecraft = поменять `minecraft_version`/`yarn_mappings`/`fabric_version`
+в `gradle.properties` и сверить имена методов в `MinecraftGuiMouseTarget` (остальной код от
+версии Minecraft не зависит).
 
 ## Ограничения
 
@@ -141,6 +172,12 @@ the touches as mouse events for the currently open screen.
 
 A finger that was already down when the screen appeared (e.g. the one that pressed a
 TouchController button which opened the inventory) is ignored until released — no accidental clicks.
+
+Bonus: TouchController's own config screens (built with the `combine` library, which also takes
+input through vanilla `mouseClicked`/`mouseMoved`/`mouseScrolled`) become touch operable as well.
+
+The Minecraft-independent logic (`TouchControllerBridge`, `TouchGuiController`) is covered by
+JUnit 5 tests in `src/test/java`; run them with `./gradlew test`.
 
 ## Install
 
