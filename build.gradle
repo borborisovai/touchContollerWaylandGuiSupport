@@ -59,6 +59,8 @@ processResources {
 
 tasks.withType(JavaCompile).configureEach {
 	it.options.encoding = "UTF-8"
+	// Same as TouchController: built with JDK 25 (see gradle/gradle-daemon-jvm.properties),
+	// but compiled against the Java 21 API and emitting Java 21 class files, the version Minecraft 1.21.1 runs on.
 	it.options.release = 21
 }
 

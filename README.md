@@ -34,7 +34,7 @@ opened the inventory) is ignored until released, so it cannot click inside the n
 2. [Fabric API](https://modrinth.com/mod/fabric-api) and
    [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) (needed by TouchController).
 3. [TouchController](https://modrinth.com/mod/touchcontroller) (Fabric build), running with `glfw-wayland`.
-4. This mod — put the jar into `mods/`.
+4. This mod — download the jar from [Releases](../../releases) and put it into `mods/`.
 
 ## Settings
 
@@ -52,13 +52,17 @@ opened the inventory) is ignored until released, so it cannot click inside the n
 
 ## Build
 
-Building needs **JDK 25** (Fabric Loom 1.19 is compiled for it); the mod itself targets Java 21, which is what
-Minecraft 1.21.1 runs on.
-
 ```bash
-./gradlew build   # build/libs/touchcontroller-wayland-gui-support-1.0.0.jar
+./gradlew build   # build/libs/touchcontroller-wayland-gui-support-<version>.jar
 ./gradlew test    # unit tests of the touch -> mouse logic
 ```
+
+Java is set up the same way as in TouchController: the build runs on **JDK 25** (Fabric Loom 1.19 requires it,
+`gradle/gradle-daemon-jvm.properties` tells Gradle to pick an installed one), while the mod itself is compiled
+for **Java 21** (`--release 21`), the version Minecraft 1.21.1 runs on.
+
+Every push to `main` is built and published as a GitHub release tagged `v<mod_version>`; bump `mod_version` in
+`gradle.properties` to publish a new one.
 
 ## Limitations
 
