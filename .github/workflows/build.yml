@@ -1,5 +1,6 @@
-# Builds the mod on every push and pull request. The content of the produced jar is written
-# into the job summary, so the packaging can be checked without downloading the artifact.
+# Builds the mod on every push and pull request, then verifies the packaging of the produced
+# jar (entries, expanded fabric.mod.json, refmap for the accessor mixin). The checks are
+# published as annotations and in the job summary, so they can be read from the GitHub API.
 name: build
 
 on: [pull_request, push, workflow_dispatch]
@@ -21,15 +22,55 @@ jobs:
         run: chmod +x ./gradlew
       - name: build
         run: ./gradlew build
-      - name: inspect built jar
+      - name: verify built jar
         run: |
           ls -l build/libs
           JAR=$(ls build/libs/*.jar | grep -v -- '-sources' | head -n1)
+          LISTING=$(unzip -Z1 "$JAR")
+
+          for entry in fabric.mod.json touchcontroller-gui.client.mixins.json \
+                       io/github/borborisovai/tcgui/mixin/WaylandPlatformMixin.class \
+                       io/github/borborisovai/tcgui/mixin/MouseAccessor.class \
+                       io/github/borborisovai/tcgui/input/TouchGuiController.class \
+                       io/github/borborisovai/tcgui/mixin/TouchControllerGuiMixinPlugin.class \
+                       assets/touchcontroller-gui/icon.png; do
+            if ! echo "$LISTING" | grep -qx "$entry"; then
+              echo "::error title=missing jar entry::$entry is not inside $JAR"
+              exit 1
+            fi
+          done
+
+          REFMAP=$(echo "$LISTING" | grep -E 'refmap.*\.json$' | head -n1)
+          if [ -z "$REFMAP" ]; then
+            echo "::error title=no refmap::the jar contains no mixin refmap"
+            exit 1
+          fi
+
+          unzip -p "$JAR" fabric.mod.json | grep -q '"version": "1.0.0"' || {
+            echo "::error title=fabric.mod.json::\${version} was not expanded"
+            exit 1
+          }
+
+          REFMAP_JSON=$(unzip -p "$JAR" "$REFMAP")
+          for field in field_1795 field_1794; do
+            echo "$REFMAP_JSON" | grep -q "$field" || {
+              echo "::error title=refmap::$REFMAP does not map $field"
+              exit 1
+            fi
+          done
+
+          MIXIN_CONFIG=$(unzip -p "$JAR" touchcontroller-gui.client.mixins.json)
+          echo "$MIXIN_CONFIG" | grep -q "$REFMAP" || {
+            echo "::error title=mixin config::$REFMAP is not referenced by the mixin config"
+            exit 1
+          }
+
+          echo "jar verified: $JAR (refmap: $REFMAP)"
           {
             echo "### Jar: \`$JAR\`"
             echo
             echo '```'
-            unzip -l "$JAR"
+            echo "$LISTING"
             echo '```'
             echo '### fabric.mod.json'
             echo '```json'
@@ -37,13 +78,18 @@ jobs:
             echo '```'
             echo '### touchcontroller-gui.client.mixins.json'
             echo '```json'
-            unzip -p "$JAR" touchcontroller-gui.client.mixins.json
+            echo "$MIXIN_CONFIG"
             echo '```'
             echo '### refmap'
             echo '```json'
-            unzip -p "$JAR" '*refmap*.json' || echo none
+            echo "$REFMAP_JSON"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+          # Annotations are readable through the REST API, which helps when the logs are not.
+          echo "::notice title=jar entries::$(echo "$LISTING" | tr '\n' ' ' | cut -c1-3000)"
+          echo "::notice title=mixin config::$(echo "$MIXIN_CONFIG" | tr '\n' ' ' | cut -c1-3000)"
+          echo "::notice title=refmap::$(echo "$REFMAP_JSON" | tr -d ' \n' | cut -c1-3000)"
       - name: capture build artifacts
         uses: actions/upload-artifact@v7
         with:
