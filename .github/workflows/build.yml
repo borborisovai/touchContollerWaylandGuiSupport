@@ -38,12 +38,14 @@ jobs:
         with:
           name: mod
           path: build/libs
+      # No checkout here: gh needs the repository passed explicitly, and the tag must point at the pushed commit.
       - run: |
-          if gh release view "v$VERSION" >/dev/null 2>&1; then
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "::notice title=release skipped::v$VERSION already exists; bump mod_version in gradle.properties to publish a new one"
             exit 0
           fi
           gh release create "v$VERSION" build/libs/*.jar \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "TouchController Wayland GUI Support $VERSION" \
             --notes "Minecraft 1.21.1, Fabric, Wayland. Requires TouchController. Put the jar into mods/."
         env:
