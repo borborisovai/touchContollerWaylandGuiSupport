@@ -35,6 +35,17 @@ dependencies {
 
 	// Fabric API (ScreenEvents, client tick events)
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+	// Logging (provided by the game at runtime, needed to compile the common classes)
+	implementation 'org.slf4j:slf4j-api:2.0.13'
+
+	testImplementation platform('org.junit:junit-bom:5.11.4')
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test') {
+	useJUnitPlatform()
 }
 
 processResources {

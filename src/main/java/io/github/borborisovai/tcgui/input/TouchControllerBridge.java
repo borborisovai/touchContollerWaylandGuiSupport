@@ -1,12 +1,12 @@
 package io.github.borborisovai.tcgui.input;
 
-import io.github.borborisovai.tcgui.TouchControllerGuiClient;
+import io.github.borborisovai.tcgui.ModLog;
 
 import java.lang.reflect.Method;
 
 /**
  * Receives the raw pointer messages that TouchController polls from its native Wayland
- * backend and turns them into calls on {@link TouchGuiController}.
+ * backend and turns them into calls on a {@link PointerEventHandler}.
  *
  * <p>The messages are TouchController internal classes
  * ({@code top.fifthlight.touchcontroller.proxy.message.AddPointerMessage} and friends), so
@@ -28,17 +28,18 @@ public final class TouchControllerBridge {
 	private static final String CLEAR_POINTER_MESSAGE =
 			"top.fifthlight.touchcontroller.proxy.message.ClearPointerMessage";
 
-	private static TouchGuiController controller;
-	private static Method indexGetter;
-	private static Method xGetter;
-	private static Method yGetter;
+	private static PointerEventHandler handler;
+	private static Method addIndexGetter;
+	private static Method addXGetter;
+	private static Method addYGetter;
+	private static Method removeIndexGetter;
 	private static boolean reflectionBroken;
 
 	private TouchControllerBridge() {
 	}
 
-	public static void setController(TouchGuiController controller) {
-		TouchControllerBridge.controller = controller;
+	public static void setHandler(PointerEventHandler handler) {
+		TouchControllerBridge.handler = handler;
 	}
 
 	/** True if TouchController (a version this mod understands) is present. */
@@ -53,7 +54,7 @@ public final class TouchControllerBridge {
 	 * TouchController polls from its native Wayland backend, on the client thread.
 	 */
 	public static void accept(Object message) {
-		if (message == null || controller == null || reflectionBroken) {
+		if (message == null || handler == null || reflectionBroken) {
 			return;
 		}
 
@@ -62,33 +63,33 @@ public final class TouchControllerBridge {
 
 		try {
 			if (ADD_POINTER_MESSAGE.equals(name)) {
-				if (indexGetter == null) {
-					indexGetter = type.getMethod("getIndex");
-					xGetter = type.getMethod("getX");
-					yGetter = type.getMethod("getY");
+				if (addIndexGetter == null) {
+					addIndexGetter = type.getMethod("getIndex");
+					addXGetter = type.getMethod("getX");
+					addYGetter = type.getMethod("getY");
 				}
 
-				int pointer = (Integer) indexGetter.invoke(message);
-				float x = (Float) xGetter.invoke(message);
-				float y = (Float) yGetter.invoke(message);
-				controller.onPointerTracked(pointer, x, y);
+				int pointer = (Integer) addIndexGetter.invoke(message);
+				float x = (Float) addXGetter.invoke(message);
+				float y = (Float) addYGetter.invoke(message);
+				handler.onPointerTracked(pointer, x, y);
 			} else if (REMOVE_POINTER_MESSAGE.equals(name)) {
-				if (indexGetter == null) {
-					indexGetter = type.getMethod("getIndex");
+				if (removeIndexGetter == null) {
+					removeIndexGetter = type.getMethod("getIndex");
 				}
 
-				controller.onPointerRemoved((Integer) indexGetter.invoke(message));
+				handler.onPointerRemoved((Integer) removeIndexGetter.invoke(message));
 			} else if (CLEAR_POINTER_MESSAGE.equals(name)) {
-				controller.onPointersCleared();
+				handler.onPointersCleared();
 			}
 		} catch (ReflectiveOperationException e) {
 			reflectionBroken = true;
-			TouchControllerGuiClient.LOGGER.error(
+			ModLog.LOGGER.error(
 					"Cannot read TouchController pointer messages (incompatible TouchController version?), "
 							+ "GUI touch input is disabled", e);
 		} catch (Throwable t) {
 			// Never let a broken screen take the game down because of a touch event.
-			TouchControllerGuiClient.LOGGER.error("Error while handling a TouchController pointer message", t);
+			ModLog.LOGGER.error("Error while handling a TouchController pointer message", t);
 		}
 	}
 }

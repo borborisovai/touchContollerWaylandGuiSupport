@@ -1,6 +1,5 @@
 package io.github.borborisovai.tcgui.render;
 
-import io.github.borborisovai.tcgui.config.GuiTouchConfig;
 import io.github.borborisovai.tcgui.input.TouchGuiController;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.MinecraftClient;
@@ -21,17 +20,17 @@ public final class TouchIndicatorRenderer {
 	private TouchIndicatorRenderer() {
 	}
 
-	public static void register(TouchGuiController controller, GuiTouchConfig config) {
-		ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) ->
-				ScreenEvents.afterRender(screen).register((screen1, context, mouseX, mouseY, tickDelta) ->
-						render(controller, config, context)));
-	}
-
-	private static void render(TouchGuiController controller, GuiTouchConfig config, DrawContext context) {
-		if (!config.enabled || !config.showTouchIndicator) {
+	public static void register(TouchGuiController controller, boolean enabled) {
+		if (!enabled) {
 			return;
 		}
 
+		ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) ->
+				ScreenEvents.afterRender(screen).register((screen1, context, mouseX, mouseY, tickDelta) ->
+						render(controller, context)));
+	}
+
+	private static void render(TouchGuiController controller, DrawContext context) {
 		Map<Integer, float[]> pointers = controller.getPointers();
 		if (pointers.isEmpty()) {
 			return;

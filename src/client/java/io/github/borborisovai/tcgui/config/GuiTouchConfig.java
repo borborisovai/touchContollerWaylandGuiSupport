@@ -4,7 +4,8 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonIOException;
 import com.google.gson.JsonSyntaxException;
-import io.github.borborisovai.tcgui.TouchControllerGuiClient;
+import io.github.borborisovai.tcgui.ModLog;
+import io.github.borborisovai.tcgui.input.TouchSettings;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
@@ -15,8 +16,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Tiny JSON config, stored in {@code config/touchcontroller-gui.json}.
- * Fields are public so Gson can (de)serialize them without any boilerplate.
+ * Tiny JSON config, stored in {@code config/touchcontroller-gui.json} (created with defaults
+ * on first launch). Fields are public so Gson can (de)serialize them without boilerplate.
+ *
+ * <p>The values are read once at startup; restart the game after editing the file.</p>
  */
 public final class GuiTouchConfig {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
@@ -32,9 +35,9 @@ public final class GuiTouchConfig {
 	public boolean twoFingerScroll = true;
 	/** Scroll speed multiplier, use a negative value to invert the direction. */
 	public float scrollSensitivity = 1.0F;
-	/** Mouse button emulated by a touch: 0 = left, 1 = right. */
+	/** Mouse button emulated by a touch: 0 = left, 1 = right, 2 = middle. */
 	public int clickButton = 0;
-	/** Log every synthesized mouse event (spammy, only for debugging). */
+	/** Log every touch event (spammy, only for debugging). */
 	public boolean debugLogging = false;
 
 	private transient Path path;
@@ -47,7 +50,7 @@ public final class GuiTouchConfig {
 			try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
 				config = GSON.fromJson(reader, GuiTouchConfig.class);
 			} catch (IOException | JsonIOException | JsonSyntaxException e) {
-				TouchControllerGuiClient.LOGGER.error("Cannot read {}, using defaults", path, e);
+				ModLog.LOGGER.error("Cannot read {}, using defaults", path, e);
 			}
 		}
 
@@ -58,6 +61,11 @@ public final class GuiTouchConfig {
 		config.path = path;
 		config.save();
 		return config;
+	}
+
+	/** Snapshot of the settings the pointer state machine works with. */
+	public TouchSettings toSettings() {
+		return new TouchSettings(enabled, moveVirtualCursor, twoFingerScroll, scrollSensitivity, clickButton, debugLogging);
 	}
 
 	public void save() {
@@ -71,7 +79,7 @@ public final class GuiTouchConfig {
 				GSON.toJson(this, writer);
 			}
 		} catch (IOException e) {
-			TouchControllerGuiClient.LOGGER.error("Cannot save {}", path, e);
+			ModLog.LOGGER.error("Cannot save {}", path, e);
 		}
 	}
 }

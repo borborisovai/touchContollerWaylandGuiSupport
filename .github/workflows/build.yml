@@ -23,6 +23,30 @@ jobs:
         run: chmod +x ./gradlew
       - name: build
         run: ./gradlew build
+      - name: report test results
+        if: always()
+        run: |
+          shopt -s nullglob
+          files=(build/test-results/test/*.xml)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "::notice title=tests::no test results were produced"
+            exit 0
+          fi
+          for f in "${files[@]}"; do
+            printf '%s: ' "$(basename "$f")"
+            head -5 "$f" | grep -o 'tests="[0-9]*"\|failures="[0-9]*"\|errors="[0-9]*"\|skipped="[0-9]*"' | tr '\n' ' '
+            echo
+          done
+          python3 - <<'PYTEST'
+          import glob, xml.etree.ElementTree as ET
+          for path in glob.glob('build/test-results/test/*.xml'):
+              for case in ET.parse(path).getroot().iter('testcase'):
+                  for kind in ('failure', 'error'):
+                      node = case.find(kind)
+                      if node is not None:
+                          message = (node.get('message') or '').replace('\n', ' ')[:400]
+                          print(f"::error title={case.get('classname')}.{case.get('name')}::{message}")
+          PYTEST
       - name: verify built jar
         run: |
           ls -l build/libs
@@ -34,6 +58,9 @@ jobs:
                        io/github/borborisovai/tcgui/TouchControllerGuiClient.class \
                        io/github/borborisovai/tcgui/input/TouchGuiController.class \
                        io/github/borborisovai/tcgui/input/TouchControllerBridge.class \
+                       io/github/borborisovai/tcgui/input/GuiMouseTarget.class \
+                       io/github/borborisovai/tcgui/input/TouchSettings.class \
+                       io/github/borborisovai/tcgui/client/MinecraftGuiMouseTarget.class \
                        io/github/borborisovai/tcgui/config/GuiTouchConfig.class \
                        io/github/borborisovai/tcgui/render/TouchIndicatorRenderer.class \
                        io/github/borborisovai/tcgui/mixin/MouseAccessor.class \
