@@ -1,195 +1,83 @@
 # TouchController Wayland GUI Support
 
-**RU** · [English](#english)
+Touch input for **vanilla Minecraft GUIs** (inventories, crafting tables, chests, menus, chat, buttons) on **Wayland**.
+Minecraft **1.21.1**, Fabric. Requires [TouchController](https://github.com/TouchController/TouchController/).
 
-Вспомогательный мод для [Minecraft 1.21.1 (Fabric)](https://fabricmc.net/) + [TouchController](https://github.com/TouchController/TouchController/),
-который включает сенсорное управление в **стандартных GUI игры** (инвентарь, верстак, сундуки, меню настроек, чат, кнопки и т.д.) на **Wayland**.
+## Why
 
-## Зачем это нужно
+Minecraft reads input through GLFW, and GLFW has no touch support at all. On Windows and X11 the OS emulates a
+mouse from touches, so GUIs work there; on Wayland the compositor does not, and touches never reach `Mouse` or
+`Screen`. TouchController works around this with its own native Wayland backend (`wl_touch`), but feeds those
+pointers only into its own on-screen controls — while a GUI is open it drops them
+(`RenderEvents.kt`: `if (GameState.inGui) touchStateModel.clearPointer()`).
 
-* Minecraft Java использует **GLFW**, а у GLFW **нет поддержки тачскрина вообще**.
-* На Wayland композитор **не эмулирует мышь** для касаний (в отличие от Windows/X11), поэтому
-  касания не доходят ни до `Mouse`, ни до экранов (`Screen`) — GUI полностью игнорирует touchscreen.
-* У **TouchController** есть собственный нативный Wayland-бэкенд
-  ([`proxy/server/linux/wayland.cpp`](https://github.com/TouchController/TouchController/blob/master/touchcontroller/proxy/server/linux/wayland.cpp)),
-  который слушает `wl_touch` рядом с GLFW. Но эти касания используются **только для кнопок самого TouchController**:
-  как только открыт какой-либо GUI, TouchController их отбрасывает
-  ([`RenderEvents.kt`](https://github.com/TouchController/TouchController/blob/master/touchcontroller/common/event/render/RenderEvents.kt):
-  `if (GameState.inGui) touchStateModel.clearPointer()`).
+This mod does not write its own Wayland code: it taps the same pointer stream TouchController already polls and
+replays it as mouse events for the open screen.
 
-Итог: на Wayland касания работают только на кастомных кнопках TouchController и нигде больше.
-Этот мод закрывает именно этот пробел — **не переизобретая Wayland-код**, а переиспользуя
-нативную обработку касаний TouchController.
+## How it works
 
-## Как это работает
+1. `WaylandPlatformMixin` (`remap = false`, target by class name) observes every message TouchController polls
+   from `WaylandPlatform#pollEvent()`; the message itself is left untouched.
+2. `TouchControllerBridge` reads the normalized (0..1) coordinates through reflection, so TouchController is
+   not needed at compile time.
+3. `TouchGuiController` turns them into `mouseClicked` / `mouseMoved` / `mouseDragged` / `mouseReleased` calls
+   on the open `Screen`; a second finger scrolls (`mouseScrolled`).
+4. The virtual mouse cursor follows the finger (`Mouse#x` / `Mouse#y`), so hover highlights and tooltips work;
+   a small ring is drawn at the touch position.
 
-```
-wl_touch (композитор)
-   └─ libproxy_server_wayland.so  (нативная часть TouchController)
-        └─ WaylandPlatform.pollEvent()  → ProxyMessage (AddPointerMessage / RemovePointerMessage)
-             ├─ TouchController: свои кнопки управления (как и раньше)
-             └─ этот мод (mixin в pollEvent): снимок касаний → события мыши для открытого Screen
-```
+A finger that was already down when the screen opened (e.g. the one that pressed a TouchController button which
+opened the inventory) is ignored until released, so it cannot click inside the new GUI.
 
-1. `WaylandPlatformMixin` (mixin с `remap = false` по имени класса TouchController) перехватывает
-   каждое сообщение, которое TouchController опрашивает из нативного Wayland-бэкенда.
-   Сообщение не изменяется — TouchController продолжает работать как прежде.
-2. `TouchControllerBridge` читает координаты касания (нормализованные 0..1, как у TouchController)
-   через рефлексию — поэтому **TouchController не нужен на этапе компиляции** и его внутренние
-   классы могут немного меняться между версиями.
-3. `TouchGuiController` превращает касания в события мыши для текущего экрана:
-   * первое касание → `Screen.mouseClicked(x, y, button)`
-   * движение пальца → `Screen.mouseMoved(x, y)` + `Screen.mouseDragged(x, y, button, dx, dy)`
-   * отпускание → `Screen.mouseReleased(x, y, button)`
-   * второй палец (вертикальное движение) → `Screen.mouseScrolled(...)` — прокрутка списков
-4. `MouseAccessor` двигает «невидимую» мышь (`Mouse.x`/`Mouse.y`) вместе с пальцем, поэтому
-   подсветка кнопок и тултипы предметов следуют за пальцем.
-5. `TouchIndicatorRenderer` рисует кружок в точке касания (на тачскрине курсора не видно).
+## Install
 
-Палец, который **уже лежал на экране** в момент открытия GUI (например, палец, которым нажали
-кнопку инвентаря в TouchController), игнорируется до отпускания — случайных кликов в инвентаре не будет.
+1. Minecraft 1.21.1 with Fabric Loader.
+2. [Fabric API](https://modrinth.com/mod/fabric-api) and
+   [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) (needed by TouchController).
+3. [TouchController](https://modrinth.com/mod/touchcontroller) (Fabric build), running with `glfw-wayland`.
+4. This mod — put the jar into `mods/`.
 
-Бонус: собственные экраны настроек TouchController (они построены на библиотеке `combine` и тоже
-принимают ввод через ванильные `mouseClicked`/`mouseMoved`/`mouseScrolled`) становятся
-сенсорными тоже.
+## Settings
 
-## Структура проекта
+`config/touchcontroller-gui.json` (created on first launch, restart the game after editing it):
 
-| Файл | Роль |
-| --- | --- |
-| `input/TouchControllerBridge` | разбор сообщений TouchController (рефлексия), без Minecraft-классов |
-| `input/TouchGuiController` | конечный автомат «касание → мышь», без Minecraft-классов |
-| `input/GuiMouseTarget` | интерфейс «стороннего мира» (экран, координаты, курсор) |
-| `client/MinecraftGuiMouseTarget` | реализация `GuiMouseTarget` поверх `MinecraftClient`/`Screen` |
-| `mixin/WaylandPlatformMixin` | перехват `WaylandPlatform#pollEvent()` (`remap = false`) |
-| `mixin/MouseAccessor` | доступ к `Mouse#x`/`Mouse#y` (виртуальный курсор) |
-| `mixin/TouchControllerGuiMixinPlugin` | mixin пропускается, если TouchController нет/он изменился |
-| `render/TouchIndicatorRenderer` | кружок в точке касания |
-
-Логика, не зависящая от Minecraft, покрыта unit-тестами (`src/test/java`, JUnit 5):
-
-```bash
-./gradlew test
-```
-
-## Установка
-
-1. Minecraft **1.21.1**, загрузчик **Fabric**.
-2. [Fabric API](https://modrinth.com/mod/fabric-api) для 1.21.1.
-3. [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) (нужен самому TouchController).
-4. [TouchController](https://modrinth.com/mod/touchcontroller) (Fabric-версия).
-5. Этот мод — положить jar в папку `mods`.
-
-Мод **обязан** использоваться вместе с TouchController (он объявлен как зависимость в `fabric.mod.json`).
-
-## Настройки
-
-Файл `config/touchcontroller-gui.json` (создаётся при первом запуске):
-
-| Параметр | По умолчанию | Описание |
+| Option | Default | Description |
 | --- | --- | --- |
-| `enabled` | `true` | Включить сенсорное управление в GUI |
-| `moveVirtualCursor` | `true` | Двигать виртуальную мышь за пальцем (подсветка, тултипы) |
-| `showTouchIndicator` | `true` | Рисовать кружок в точке касания |
-| `twoFingerScroll` | `true` | Второй палец прокручивает список под первым |
-| `scrollSensitivity` | `1.0` | Скорость прокрутки (отрицательное значение — инвертировать) |
-| `clickButton` | `0` | Какую кнопку мыши эмулирует касание: `0` — левая, `1` — правая |
-| `debugLogging` | `false` | Подробный лог событий |
+| `enabled` | `true` | Touch input in GUIs |
+| `moveVirtualCursor` | `true` | Move the virtual mouse cursor with the finger (hover, tooltips) |
+| `showTouchIndicator` | `true` | Draw a ring at the touch position |
+| `twoFingerScroll` | `true` | Second finger scrolls the widget under the first one |
+| `scrollSensitivity` | `1.0` | Scroll speed, a negative value inverts the direction |
+| `clickButton` | `0` | Emulated mouse button: `0` left, `1` right, `2` middle |
+| `debugLogging` | `false` | Log every touch event |
 
-## Сборка
+## Build
 
 ```bash
-./gradlew build          # готовый мод: build/libs/touchcontroller-wayland-gui-support-*.jar
-./gradlew test           # unit-тесты логики касаний
-./gradlew genSources     # (опционально) исходники Minecraft в IDEA
+./gradlew build   # build/libs/touchcontroller-wayland-gui-support-1.0.0.jar
+./gradlew test    # unit tests of the touch -> mouse logic
 ```
 
-Требуется JDK 21+ (проект собирается под `release 21`).
-В репозитории есть GitHub Actions workflow (`.github/workflows/build.yml`): он собирает мод,
-прогоняет тесты и дополнительно проверяет jar (наличие классов, подставленная версия в
-`fabric.mod.json`, ремаппинг mixin-аннотаций в intermediary-имена).
+JDK 21 or newer is required.
 
-Порт на другую версию Minecraft = поменять `minecraft_version`/`yarn_mappings`/`fabric_version`
-в `gradle.properties` и сверить имена методов в `MinecraftGuiMouseTarget` (остальной код от
-версии Minecraft не зависит).
+## Limitations
 
-## Ограничения
+- Wayland only, through TouchController's Wayland backend. On X11 the mod stays inactive until TouchController
+  supports X11.
+- Coordinates are normalized the same way TouchController does it for its own controls (framebuffer size), so
+  fractional HiDPI scaling may be slightly off.
+- Run the game in fullscreen, as with TouchController itself.
 
-* Работает на **Wayland** (через Wayland-бэкенд TouchController). На X11/Windows тач в GUI
-  и так эмулируется ОС/композитором как мышь.
-* Как и у TouchController, нормализация координат предполагает совпадение размеров
-  `wl_surface` и буфера кадра; при дробном HiDPI-масштабировании возможна небольшая
-* неточность (наследуется от TouchController).
-* Проверяйте игру в **полноэкранном режиме** — как и у TouchController, оконный режим Wayland
-  может вести себя по-разному в зависимости от композитора.
-* Если TouchController изменит внутренние имена классов (`WaylandPlatform`, `AddPointerMessage`),
-  мод отключит перехват и сообщит об этом в логе (mixin пропускается через `IMixinConfigPlugin`).
+## Troubleshooting
 
-## Отладка
-
-В логе при запуске:
+The log on startup contains:
 
 ```
 [TouchController GUI] Loaded (enabled: true, touchcontroller: true, wayland tap: true)
 ```
 
-`touchcontroller: false` — не установлен TouchController; `wayland tap: false` — класс
-`WaylandPlatform` не найден (не та версия/сборка TouchController).
-
-## Лицензия
-
-Код мода — **LGPL-3.0-or-later** (как и у TouchController). Смотрите [LICENSE](LICENSE).
-
----
-
-# English
-
-Helper mod for **Minecraft 1.21.1 (Fabric)** + [TouchController](https://github.com/TouchController/TouchController/)
-that enables **touch input in vanilla GUIs** (inventories, crafting tables, menus, chat, buttons, ...) on **Wayland**.
-
-## Why
-
-* Minecraft uses **GLFW**, which has no touch support at all.
-* On Wayland the compositor does **not** emulate a mouse for touch events (unlike Windows/X11),
-  so touches never reach `Mouse`/`Screen` and GUIs ignore the touchscreen completely.
-* **TouchController** ships its own native Wayland backend that listens for `wl_touch`, but those
-  pointers only drive TouchController's own on-screen buttons: as soon as a GUI is open it drops them
-  (`RenderEvents: if (GameState.inGui) touchStateModel.clearPointer()`).
-
-This mod reuses TouchController's native touch handling (instead of reinventing it) and replays
-the touches as mouse events for the currently open screen.
-
-## How it works
-
-1. `WaylandPlatformMixin` (`remap = false`, target by class name) observes every message
-   TouchController polls from its native Wayland backend; the message is left untouched.
-2. `TouchControllerBridge` reads the normalized (0..1) touch coordinates via reflection, so
-   TouchController is not needed at compile time.
-3. `TouchGuiController` converts them into `mouseClicked` / `mouseMoved` / `mouseDragged` /
-   `mouseReleased` / `mouseScrolled` calls on the open `Screen`.
-4. `MouseAccessor` moves the invisible virtual mouse with the finger, so hover highlights and
-   tooltips follow it; `TouchIndicatorRenderer` draws a ring at the touch position.
-
-A finger that was already down when the screen appeared (e.g. the one that pressed a
-TouchController button which opened the inventory) is ignored until released — no accidental clicks.
-
-Bonus: TouchController's own config screens (built with the `combine` library, which also takes
-input through vanilla `mouseClicked`/`mouseMoved`/`mouseScrolled`) become touch operable as well.
-
-The Minecraft-independent logic (`TouchControllerBridge`, `TouchGuiController`) is covered by
-JUnit 5 tests in `src/test/java`; run them with `./gradlew test`.
-
-## Install
-
-Fabric 1.21.1 + [Fabric API](https://modrinth.com/mod/fabric-api) + [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) + [TouchController](https://modrinth.com/mod/touchcontroller) (Fabric build) + this mod in `mods/`.
-
-## Build
-
-```bash
-./gradlew build
-```
-
-Requires JDK 21+. Settings live in `config/touchcontroller-gui.json` (see the table above).
+`touchcontroller: false` — TouchController is not installed. `wayland tap: false` — TouchController's
+`WaylandPlatform` class was not found (wrong TouchController build or version, or the game does not run with
+`glfw-wayland`). Set `"debugLogging": true` to log every touch event.
 
 ## License
 
