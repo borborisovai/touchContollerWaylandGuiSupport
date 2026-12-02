@@ -33,9 +33,9 @@ jobs:
             exit 0
           fi
           for f in "${files[@]}"; do
-            printf '%s: ' "$(basename "$f")"
-            head -5 "$f" | grep -o 'tests="[0-9]*"\|failures="[0-9]*"\|errors="[0-9]*"\|skipped="[0-9]*"' | tr '\n' ' '
-            echo
+            COUNTS=$(head -5 "$f" | grep -o 'tests="[0-9]*"\|failures="[0-9]*"\|errors="[0-9]*"\|skipped="[0-9]*"' | tr '\n' ' ')
+            echo "$(basename "$f"): $COUNTS"
+            echo "::notice title=tests::$COUNTS"
           done
           python3 - <<'PYTEST'
           import glob, xml.etree.ElementTree as ET
@@ -88,10 +88,12 @@ jobs:
             || fail "MouseAccessor" 'accessor for Mouse#x was not remapped to field_1795'
           unzip -p "$JAR" io/github/borborisovai/tcgui/mixin/MouseAccessor.class | grep -aq field_1794 \
             || fail "MouseAccessor" 'accessor for Mouse#y was not remapped to field_1794'
-          unzip -p "$JAR" io/github/borborisovai/tcgui/input/TouchGuiController.class | grep -aq method_22683 \
-            || fail "TouchGuiController" 'MinecraftClient#getWindow was not remapped to method_22683'
-          unzip -p "$JAR" io/github/borborisovai/tcgui/input/TouchGuiController.class | grep -aq field_1755 \
-            || fail "TouchGuiController" 'MinecraftClient#currentScreen was not remapped to field_1755'
+          unzip -p "$JAR" io/github/borborisovai/tcgui/client/MinecraftGuiMouseTarget.class | grep -aq method_22683 \
+            || fail "MinecraftGuiMouseTarget" 'MinecraftClient#getWindow was not remapped to method_22683'
+          unzip -p "$JAR" io/github/borborisovai/tcgui/client/MinecraftGuiMouseTarget.class | grep -aq field_1755 \
+            || fail "MinecraftGuiMouseTarget" 'MinecraftClient#currentScreen was not remapped to field_1755'
+          unzip -p "$JAR" io/github/borborisovai/tcgui/client/MinecraftGuiMouseTarget.class | grep -aq method_25402 \
+            || fail "MinecraftGuiMouseTarget" 'Screen#mouseClicked was not remapped to method_25402'
 
           # The TouchController target must survive remapping untouched (remap = false).
           unzip -p "$JAR" io/github/borborisovai/tcgui/mixin/WaylandPlatformMixin.class \
