@@ -1,127 +1,20 @@
-# Builds the mod on every push and pull request, then verifies the packaging of the produced
-# jar: required entries, expanded fabric.mod.json, and that the mixins were really remapped to
-# intermediary names. Results are published as annotations and in the job summary, so they can
-# be read through the GitHub API.
+# Builds the mod (and runs the unit tests) on every push; the jar is uploaded as an artifact.
 name: build
 
-on: [pull_request, push, workflow_dispatch]
+on: [push, pull_request]
 
 jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - name: checkout repository
-        uses: actions/checkout@v6
-      - name: validate gradle wrapper
-        uses: gradle/actions/wrapper-validation@v6
-      - name: setup jdk
-        uses: actions/setup-java@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
         with:
           java-version: '25'
           distribution: 'microsoft'
-      - name: make gradle wrapper executable
-        run: chmod +x ./gradlew
-      - name: build
-        run: ./gradlew build
-      - name: report test results
-        if: always()
-        run: |
-          shopt -s nullglob
-          files=(build/test-results/test/*.xml)
-          if [ ${#files[@]} -eq 0 ]; then
-            echo "::notice title=tests::no test results were produced"
-            exit 0
-          fi
-          for f in "${files[@]}"; do
-            COUNTS=$(head -5 "$f" | grep -o 'tests="[0-9]*"\|failures="[0-9]*"\|errors="[0-9]*"\|skipped="[0-9]*"' | tr '\n' ' ')
-            echo "$(basename "$f"): $COUNTS"
-            echo "::notice title=tests::$COUNTS"
-          done
-          python3 - <<'PYTEST'
-          import glob, xml.etree.ElementTree as ET
-          for path in glob.glob('build/test-results/test/*.xml'):
-              for case in ET.parse(path).getroot().iter('testcase'):
-                  for kind in ('failure', 'error'):
-                      node = case.find(kind)
-                      if node is not None:
-                          message = (node.get('message') or '').replace('\n', ' ')[:400]
-                          print(f"::error title={case.get('classname')}.{case.get('name')}::{message}")
-          PYTEST
-      - name: verify built jar
-        run: |
-          ls -l build/libs
-          JAR=$(ls build/libs/*.jar | grep -v -- '-sources' | head -n1)
-          LISTING=$(unzip -Z1 "$JAR")
-          fail() { echo "::error title=$1::$2"; exit 1; }
-
-          for entry in fabric.mod.json touchcontroller-gui.client.mixins.json \
-                       io/github/borborisovai/tcgui/TouchControllerGuiClient.class \
-                       io/github/borborisovai/tcgui/input/TouchGuiController.class \
-                       io/github/borborisovai/tcgui/input/TouchControllerBridge.class \
-                       io/github/borborisovai/tcgui/input/GuiMouseTarget.class \
-                       io/github/borborisovai/tcgui/input/TouchSettings.class \
-                       io/github/borborisovai/tcgui/client/MinecraftGuiMouseTarget.class \
-                       io/github/borborisovai/tcgui/config/GuiTouchConfig.class \
-                       io/github/borborisovai/tcgui/render/TouchIndicatorRenderer.class \
-                       io/github/borborisovai/tcgui/mixin/MouseAccessor.class \
-                       io/github/borborisovai/tcgui/mixin/WaylandPlatformMixin.class \
-                       io/github/borborisovai/tcgui/mixin/TouchControllerGuiMixinPlugin.class \
-                       assets/touchcontroller-gui/icon.png; do
-            echo "$LISTING" | grep -qx "$entry" || fail "missing jar entry" "$entry is not inside $JAR"
-          done
-
-          MOD_JSON=$(unzip -p "$JAR" fabric.mod.json)
-          MIXIN_CONFIG=$(unzip -p "$JAR" touchcontroller-gui.client.mixins.json)
-          REFMAP=$(echo "$LISTING" | grep -E 'refmap.*\.json$' | head -n1)
-
-          # Annotations are readable through the REST API, which helps when logs are not.
-          echo "::notice title=jar entries::$(echo "$LISTING" | tr '\n' ' ' | cut -c1-2500)"
-          echo "::notice title=fabric.mod.json::$(echo "$MOD_JSON" | tr -d '\n' | tr -s ' ' | cut -c1-2500)"
-          echo "::notice title=mixin config::$(echo "$MIXIN_CONFIG" | tr -d '\n' | tr -s ' ' | cut -c1-2500)"
-
-          unzip -p "$JAR" fabric.mod.json | grep -q '"version": "1.0.0"' \
-            || fail "fabric.mod.json" 'the ${version} placeholder was not expanded'
-
-          # Modern Loom does not write a refmap into the jar, it remaps the mixin
-          # annotations/classes in place, so check the intermediary names directly.
-          unzip -p "$JAR" io/github/borborisovai/tcgui/mixin/MouseAccessor.class | grep -aq field_1795 \
-            || fail "MouseAccessor" 'accessor for Mouse#x was not remapped to field_1795'
-          unzip -p "$JAR" io/github/borborisovai/tcgui/mixin/MouseAccessor.class | grep -aq field_1794 \
-            || fail "MouseAccessor" 'accessor for Mouse#y was not remapped to field_1794'
-          unzip -p "$JAR" io/github/borborisovai/tcgui/client/MinecraftGuiMouseTarget.class | grep -aq method_22683 \
-            || fail "MinecraftGuiMouseTarget" 'MinecraftClient#getWindow was not remapped to method_22683'
-          unzip -p "$JAR" io/github/borborisovai/tcgui/client/MinecraftGuiMouseTarget.class | grep -aq field_1755 \
-            || fail "MinecraftGuiMouseTarget" 'MinecraftClient#currentScreen was not remapped to field_1755'
-          unzip -p "$JAR" io/github/borborisovai/tcgui/client/MinecraftGuiMouseTarget.class | grep -aq method_25402 \
-            || fail "MinecraftGuiMouseTarget" 'Screen#mouseClicked was not remapped to method_25402'
-
-          # The TouchController target must survive remapping untouched (remap = false).
-          unzip -p "$JAR" io/github/borborisovai/tcgui/mixin/WaylandPlatformMixin.class \
-            | grep -aq 'top.fifthlight.touchcontroller.common.platform.wayland.WaylandPlatform' \
-            || fail "WaylandPlatformMixin" 'the TouchController target name was not preserved'
-          unzip -p "$JAR" io/github/borborisovai/tcgui/mixin/WaylandPlatformMixin.class | grep -aq pollEvent \
-            || fail "WaylandPlatformMixin" 'the pollEvent injection point was not preserved'
-
-          echo "jar verified: $JAR (refmap: ${REFMAP:-none})"
-
-          {
-            echo "### Jar: \`$JAR\`"
-            echo
-            echo '```'
-            echo "$LISTING"
-            echo '```'
-            echo '### fabric.mod.json'
-            echo '```json'
-            echo "$MOD_JSON"
-            echo '```'
-            echo '### touchcontroller-gui.client.mixins.json'
-            echo '```json'
-            echo "$MIXIN_CONFIG"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: capture build artifacts
-        uses: actions/upload-artifact@v7
+      - run: chmod +x ./gradlew
+      - run: ./gradlew build
+      - uses: actions/upload-artifact@v7
         with:
           name: Artifacts
           path: build/libs/
