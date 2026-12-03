@@ -1,9 +1,9 @@
-# Builds the mod on every pull request and every push to main; a push to main also publishes a GitHub release.
+# Builds the mod on every pull request and every push to main/dev; only a push to main publishes a GitHub release.
 name: build
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
 
 jobs:
@@ -28,7 +28,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-24.04
     permissions:
