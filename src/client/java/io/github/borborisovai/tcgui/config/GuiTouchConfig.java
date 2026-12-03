@@ -19,7 +19,8 @@ import java.nio.file.Path;
  * Tiny JSON config, stored in {@code config/touchcontroller-gui.json} (created with defaults
  * on first launch). Fields are public so Gson can (de)serialize them without boilerplate.
  *
- * <p>The values are read once at startup; restart the game after editing the file.</p>
+ * <p>Edited in game through the settings screen (Mod Menu), or by hand in the file; values edited
+ * by hand apply after a restart.</p>
  */
 public final class GuiTouchConfig {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
@@ -72,7 +73,7 @@ public final class GuiTouchConfig {
 	/** Snapshot of the settings the pointer state machine works with. */
 	public TouchSettings toSettings() {
 		return new TouchSettings(enabled, moveVirtualCursor, twoFingerScroll, scrollSensitivity, clickButton, debugLogging,
-				dragThreshold, tapOutsideCloses, heldItemTooltip);
+				dragThreshold, tapOutsideCloses, heldItemTooltip, showTouchIndicator);
 	}
 
 	public void save() {

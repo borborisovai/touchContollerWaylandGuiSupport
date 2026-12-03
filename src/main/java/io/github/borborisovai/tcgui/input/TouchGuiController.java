@@ -34,7 +34,7 @@ public final class TouchGuiController implements PointerEventHandler {
 	private static final double SCROLL_PIXELS_PER_NOTCH = 20.0D;
 
 	private final GuiMouseTarget target;
-	private final TouchSettings settings;
+	private TouchSettings settings;
 
 	/**
 	 * Every finger TouchController currently reports, id &rarr; normalized {x, y}.
@@ -59,6 +59,15 @@ public final class TouchGuiController implements PointerEventHandler {
 
 	public Map<Integer, float[]> getPointers() {
 		return pointers;
+	}
+
+	public TouchSettings settings() {
+		return settings;
+	}
+
+	/** Settings may change while the game runs (settings screen); takes effect with the next event. */
+	public void updateSettings(TouchSettings settings) {
+		this.settings = settings;
 	}
 
 	/** True while the finger that owns the emulated mouse press is down. */

@@ -31,17 +31,41 @@ import net.fabricmc.loader.api.FabricLoader;
 public final class TouchControllerGuiClient implements ClientModInitializer {
 	public static final String MOD_ID = "touchcontroller-gui";
 
+	private static GuiTouchConfig config;
+	private static MinecraftGuiMouseTarget target;
+	private static TouchGuiController controller;
+
+	/** The loaded settings; the settings screen edits them and {@link GuiTouchConfig#save()s} on close. */
+	public static GuiTouchConfig config() {
+		return config;
+	}
+
+	public static MinecraftGuiMouseTarget target() {
+		return target;
+	}
+
+	public static TouchGuiController controller() {
+		return controller;
+	}
+
+	/** Pushes the current settings into the parts that read them, so changes apply without a restart. */
+	public static void applySettings() {
+		TouchSettings settings = config.toSettings();
+		target.updateSettings(settings);
+		controller.updateSettings(settings);
+	}
+
 	@Override
 	public void onInitializeClient() {
-		GuiTouchConfig config = GuiTouchConfig.load();
+		config = GuiTouchConfig.load();
 		TouchSettings settings = config.toSettings();
-		MinecraftGuiMouseTarget target = new MinecraftGuiMouseTarget(settings);
-		TouchGuiController controller = new TouchGuiController(target, settings);
+		target = new MinecraftGuiMouseTarget(settings);
+		controller = new TouchGuiController(target, settings);
 		TouchControllerBridge.setHandler(controller);
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> controller.onClientTick());
-		TouchIndicatorRenderer.register(controller, config.showTouchIndicator);
-		HeldStackTooltipRenderer.register(target, controller, config.heldItemTooltip);
+		TouchIndicatorRenderer.register(controller);
+		HeldStackTooltipRenderer.register(target, controller);
 
 		logDiagnostics(config);
 	}

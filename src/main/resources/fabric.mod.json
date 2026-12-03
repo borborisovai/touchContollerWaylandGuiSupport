@@ -18,7 +18,13 @@
 	"entrypoints": {
 		"client": [
 			"io.github.borborisovai.tcgui.TouchControllerGuiClient"
+		],
+		"modmenu": [
+			"io.github.borborisovai.tcgui.config.ModMenuIntegration"
 		]
+	},
+	"suggests": {
+		"modmenu": "*"
 	},
 	"mixins": [
 		{

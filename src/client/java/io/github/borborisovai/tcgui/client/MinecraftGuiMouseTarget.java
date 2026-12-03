@@ -24,12 +24,21 @@ import net.minecraft.item.ItemStack;
  * is kept: tapping next to the GUI closes it.</p>
  */
 public final class MinecraftGuiMouseTarget implements GuiMouseTarget {
-	private final TouchSettings settings;
+	private TouchSettings settings;
 
 	/** The stack on the cursor was picked up by a finger (not by a real mouse): show its tooltip. */
 	private boolean heldByTouch;
 
 	public MinecraftGuiMouseTarget(TouchSettings settings) {
+		this.settings = settings;
+	}
+
+	public TouchSettings settings() {
+		return settings;
+	}
+
+	/** Settings may change while the game runs (settings screen); takes effect with the next event. */
+	public void updateSettings(TouchSettings settings) {
 		this.settings = settings;
 	}
 

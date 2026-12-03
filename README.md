@@ -40,10 +40,12 @@ opened the inventory) is ignored until released, so it cannot click inside the n
    [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) (needed by TouchController).
 3. [TouchController](https://modrinth.com/mod/touchcontroller) (Fabric build), running with `glfw-wayland`.
 4. This mod — download the jar from [Releases](../../releases) and put it into `mods/`.
+5. Optional: [Mod Menu](https://modrinth.com/mod/modmenu) for a settings screen in game (Mods → this mod → Configure).
 
 ## Settings
 
-`config/touchcontroller-gui.json` (created on first launch, restart the game after editing it):
+In game through Mod Menu (changes apply immediately), or in `config/touchcontroller-gui.json`
+(created on first launch; restart the game after editing the file):
 
 | Option | Default | Description |
 | --- | --- | --- |
@@ -95,4 +97,4 @@ The log on startup contains:
 
 ## License
 
-LGPL-3.0-or-later, see [LICENSE](LICENSE).
+LGPL-3.0-or-later, see [LICENSE](LICENSE). The icon is TouchController's icon with a Wayland badge.

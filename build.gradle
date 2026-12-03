@@ -14,6 +14,10 @@ repositories {
 	// TouchController is NOT a compile time dependency: the mod observes TouchController's
 	// Wayland pointer stream through a mixin (by class name) and reads the message
 	// properties via reflection, so it keeps working across TouchController versions.
+	maven {
+		name = 'Terraformers'
+		url = 'https://maven.terraformersmc.com/'
+	}
 }
 
 loom {
@@ -35,6 +39,10 @@ dependencies {
 
 	// Fabric API (ScreenEvents, client tick events)
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+	// Mod Menu hosts the entry to the settings screen. Optional at runtime: Mod Menu only loads
+	// the "modmenu" entrypoint (and with it the only class referencing it) when it is installed itself.
+	modCompileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
 
 	// Logging (provided by the game at runtime, needed to compile the common classes)
 	implementation 'org.slf4j:slf4j-api:2.0.13'

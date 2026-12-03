@@ -13,6 +13,7 @@ package io.github.borborisovai.tcgui.input;
  * @param tapOutsideCloses  tapping next to a container GUI (inventory, chest, ...) closes it, like the
  *                          game's own touch mode does
  * @param heldItemTooltip   show the tooltip of the item picked up with a finger while it floats on the cursor
+ * @param showTouchIndicator draw a small ring at every finger position while a GUI is open
  */
 public record TouchSettings(
 		boolean enabled,
@@ -23,7 +24,8 @@ public record TouchSettings(
 		boolean debugLogging,
 		double dragThreshold,
 		boolean tapOutsideCloses,
-		boolean heldItemTooltip
+		boolean heldItemTooltip,
+		boolean showTouchIndicator
 ) {
 	public int clampedClickButton() {
 		return Math.max(0, Math.min(clickButton, 2));
