@@ -24,6 +24,11 @@ replays it as mouse events for the open screen.
    on the open `Screen`; a second finger scrolls (`mouseScrolled`).
 4. The virtual mouse cursor follows the finger (`Mouse#x` / `Mouse#y`), so hover highlights and tooltips work;
    a small ring is drawn at the touch position.
+5. Container screens (inventory, chests, crafting tables, the creative inventory) get the semantics of a mouse,
+   not those of the game's own *Touch Mode*: a tap picks the stack up onto the cursor (its tooltip is shown
+   while it floats), the next tap puts it down, a deliberate drag spreads it like a mouse drag. Vanilla touch
+   mode is not used here because it never picks up on a tap and smears stacks one item at a time when a finger
+   lingers over a slot. Its one good idea is kept: tapping next to the GUI closes it.
 
 A finger that was already down when the screen opened (e.g. the one that pressed a TouchController button which
 opened the inventory) is ignored until released, so it cannot click inside the new GUI.
@@ -35,10 +40,12 @@ opened the inventory) is ignored until released, so it cannot click inside the n
    [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) (needed by TouchController).
 3. [TouchController](https://modrinth.com/mod/touchcontroller) (Fabric build), running with `glfw-wayland`.
 4. This mod — download the jar from [Releases](../../releases) and put it into `mods/`.
+5. Optional: [Mod Menu](https://modrinth.com/mod/modmenu) for a settings screen in game (Mods → this mod → Configure).
 
 ## Settings
 
-`config/touchcontroller-gui.json` (created on first launch, restart the game after editing it):
+In game through Mod Menu (changes apply immediately), or in `config/touchcontroller-gui.json`
+(created on first launch; restart the game after editing the file):
 
 | Option | Default | Description |
 | --- | --- | --- |
@@ -48,6 +55,9 @@ opened the inventory) is ignored until released, so it cannot click inside the n
 | `twoFingerScroll` | `true` | Second finger scrolls the widget under the first one |
 | `scrollSensitivity` | `1.0` | Scroll speed, a negative value inverts the direction |
 | `clickButton` | `0` | Emulated mouse button: `0` left, `1` right, `2` middle |
+| `dragThreshold` | `8.0` | Scaled pixels a finger has to travel before its movement counts as a drag (`0` disables) |
+| `tapOutsideCloses` | `true` | Tapping next to a container GUI closes it |
+| `heldItemTooltip` | `true` | Tooltip of the item picked up with a finger while it floats on the cursor |
 | `debugLogging` | `false` | Log every touch event |
 
 ## Build
@@ -61,7 +71,8 @@ Java is set up the same way as in TouchController: the build runs on **JDK 25** 
 `gradle/gradle-daemon-jvm.properties` tells Gradle to pick an installed one), while the mod itself is compiled
 for **Java 21** (`--release 21`), the version Minecraft 1.21.1 runs on.
 
-Every push to `main` is built and published as a GitHub release tagged `v<mod_version>`; bump `mod_version` in
+Development happens on the `dev` branch (pull requests go there); `main` only receives releases. Every push to
+`main` is built and published as a GitHub release tagged `v<mod_version>`; bump `mod_version` in
 `gradle.properties` to publish a new one.
 
 ## Limitations
@@ -86,4 +97,4 @@ The log on startup contains:
 
 ## License
 
-LGPL-3.0-or-later, see [LICENSE](LICENSE).
+LGPL-3.0-or-later, see [LICENSE](LICENSE). The icon is TouchController's icon with the Wayland logo (Ken Vermette) in the corner.
