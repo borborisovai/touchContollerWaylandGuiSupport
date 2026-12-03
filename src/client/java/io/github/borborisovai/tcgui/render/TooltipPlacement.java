@@ -32,16 +32,15 @@ public final class TooltipPlacement {
 	 * The point to draw the tooltip of {@code stack} at, or {@code null} when vanilla's position
 	 * (the cursor) is to be kept: the setting is off or the hover comes from the physical mouse.
 	 */
-	public static int[] actionBarOrVanilla(Screen screen, ItemStack stack) {
+	public static int[] actionBarOrVanilla(Screen screen, TextRenderer textRenderer, ItemStack stack) {
 		MinecraftGuiMouseTarget target = TouchControllerGuiClient.target();
 		if (target == null || !target.settings().actionBarTooltips() || !target.isCursorFromTouch()) {
 			return null;
 		}
-		return actionBar(screen, stack);
+		return actionBar(screen, textRenderer, stack);
 	}
 
-	public static int[] actionBar(Screen screen, ItemStack stack) {
-		TextRenderer textRenderer = screen.getTextRenderer();
+	public static int[] actionBar(Screen screen, TextRenderer textRenderer, ItemStack stack) {
 		int maxWidth = 0;
 		for (Text line : Screen.getTooltipFromItem(MinecraftClient.getInstance(), stack)) {
 			maxWidth = Math.max(maxWidth, textRenderer.getWidth(line));

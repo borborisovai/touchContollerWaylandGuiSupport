@@ -41,7 +41,7 @@ public final class HeldStackTooltipRenderer {
 		}
 
 		MinecraftClient client = MinecraftClient.getInstance();
-		int[] position = TooltipPlacement.actionBarOrVanilla(screen, held);
+		int[] position = TooltipPlacement.actionBarOrVanilla(screen, client.textRenderer, held);
 		if (position != null) {
 			context.drawItemTooltip(client.textRenderer, held, position[0], position[1]);
 		} else {

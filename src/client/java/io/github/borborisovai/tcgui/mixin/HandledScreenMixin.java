@@ -28,7 +28,7 @@ public abstract class HandledScreenMixin extends Screen {
 			return;
 		}
 
-		int[] position = TooltipPlacement.actionBarOrVanilla(this, slot.getStack());
+		int[] position = TooltipPlacement.actionBarOrVanilla(this, this.textRenderer, slot.getStack());
 		if (position == null) {
 			return;
 		}
