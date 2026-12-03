@@ -37,6 +37,12 @@ public final class GuiTouchConfig {
 	public float scrollSensitivity = 1.0F;
 	/** Mouse button emulated by a touch: 0 = left, 1 = right, 2 = middle. */
 	public int clickButton = 0;
+	/** Scaled pixels a finger has to travel before its movement counts as a drag (jitter of a tap must not). */
+	public double dragThreshold = 8.0D;
+	/** Tapping next to a container GUI (inventory, chest, ...) closes it, like the game's own touch mode. */
+	public boolean tapOutsideCloses = true;
+	/** Show the tooltip of the item picked up with a finger while it floats on the cursor. */
+	public boolean heldItemTooltip = true;
 	/** Log every touch event (spammy, only for debugging). */
 	public boolean debugLogging = false;
 
@@ -65,7 +71,8 @@ public final class GuiTouchConfig {
 
 	/** Snapshot of the settings the pointer state machine works with. */
 	public TouchSettings toSettings() {
-		return new TouchSettings(enabled, moveVirtualCursor, twoFingerScroll, scrollSensitivity, clickButton, debugLogging);
+		return new TouchSettings(enabled, moveVirtualCursor, twoFingerScroll, scrollSensitivity, clickButton, debugLogging,
+				dragThreshold, tapOutsideCloses, heldItemTooltip);
 	}
 
 	public void save() {

@@ -11,7 +11,9 @@ import java.util.Map;
  * <p>State machine, mirroring what vanilla {@code Mouse} does for a real mouse:</p>
  * <ul>
  *   <li>first finger down while a GUI is open &rarr; {@code Screen.mouseClicked(x, y, button)}</li>
- *   <li>its movements &rarr; {@code Screen.mouseMoved(x, y)} + {@code Screen.mouseDragged(x, y, button, dx, dy)}</li>
+ *   <li>its movements &rarr; {@code Screen.mouseMoved(x, y)} + {@code Screen.mouseDragged(x, y, button, dx, dy)},
+ *       but a drag only starts once the finger has travelled {@link TouchSettings#dragThreshold()} pixels,
+ *       so the jitter of a tap does not turn into a drag (which would spread items over slots)</li>
  *   <li>finger up &rarr; {@code Screen.mouseReleased(x, y, button)}</li>
  *   <li>second finger &rarr; vertical movement becomes {@code Screen.mouseScrolled(x, y, 0, amount)}</li>
  * </ul>
@@ -42,8 +44,11 @@ public final class TouchGuiController implements PointerEventHandler {
 
 	private int primaryPointer = NO_POINTER;
 	private Object pressedScreen;
+	private double pressScaledX;
+	private double pressScaledY;
 	private double lastScaledX;
 	private double lastScaledY;
+	private boolean dragging;
 	private int scrollPointer = NO_POINTER;
 	private float scrollLastNormY;
 
@@ -54,6 +59,11 @@ public final class TouchGuiController implements PointerEventHandler {
 
 	public Map<Integer, float[]> getPointers() {
 		return pointers;
+	}
+
+	/** True while the finger that owns the emulated mouse press is down. */
+	public boolean isPressing() {
+		return primaryPointer != NO_POINTER;
 	}
 
 	@Override
@@ -131,6 +141,9 @@ public final class TouchGuiController implements PointerEventHandler {
 			pressedScreen = screen;
 			lastScaledX = scaledX(normX);
 			lastScaledY = scaledY(normY);
+			pressScaledX = lastScaledX;
+			pressScaledY = lastScaledY;
+			dragging = false;
 			moveVirtualCursor(normX, normY);
 
 			double x = lastScaledX;
@@ -152,12 +165,34 @@ public final class TouchGuiController implements PointerEventHandler {
 
 		double x = scaledX(normX);
 		double y = scaledY(normY);
+
+		if (pressedScreen != screen) {
+			lastScaledX = x;
+			lastScaledY = y;
+			return;
+		}
+
+		if (!dragging) {
+			// Below the threshold only the hover follows the finger; the drag deltas are measured from the
+			// press position, so the first drag event carries the full movement once the drag starts.
+			if (Math.hypot(x - pressScaledX, y - pressScaledY) < settings.dragThreshold()) {
+				if (x != lastScaledX || y != lastScaledY) {
+					lastScaledX = x;
+					lastScaledY = y;
+					dispatch("mouseMoved", () -> target.move(x, y));
+				}
+				return;
+			}
+			dragging = true;
+			lastScaledX = pressScaledX;
+			lastScaledY = pressScaledY;
+		}
+
 		double deltaX = x - lastScaledX;
 		double deltaY = y - lastScaledY;
 		lastScaledX = x;
 		lastScaledY = y;
-
-		if (pressedScreen != screen || (deltaX == 0.0D && deltaY == 0.0D)) {
+		if (deltaX == 0.0D && deltaY == 0.0D) {
 			return;
 		}
 
