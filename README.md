@@ -29,6 +29,13 @@ replays it as mouse events for the open screen.
    while it floats), the next tap puts it down, a deliberate drag spreads it like a mouse drag. Vanilla touch
    mode is not used here because it never picks up on a tap and smears stacks one item at a time when a finger
    lingers over a slot. Its one good idea is kept: tapping next to the GUI closes it.
+6. Press and hold a stack (as in Bedrock): a small bar appears above the slot, fills while the finger rests and
+   follows a sideways movement of the finger; lifting it takes that many items onto the cursor. Java has no
+   "take n items" click, so the amount is reached with the clicks a mouse has (take all / take half, then put
+   one back at a time) within the same frame.
+7. Item tooltips of container GUIs are drawn where the action bar is (bottom center, like the name of the held
+   item) instead of under the finger - which would hide them. Only while the hover comes from a finger; a real
+   mouse keeps vanilla tooltips.
 
 A finger that was already down when the screen opened (e.g. the one that pressed a TouchController button which
 opened the inventory) is ignored until released, so it cannot click inside the new GUI.
@@ -58,6 +65,9 @@ In game through Mod Menu (changes apply immediately), or in `config/touchcontrol
 | `dragThreshold` | `8.0` | Scaled pixels a finger has to travel before its movement counts as a drag (`0` disables) |
 | `tapOutsideCloses` | `true` | Tapping next to a container GUI closes it |
 | `heldItemTooltip` | `true` | Tooltip of the item picked up with a finger while it floats on the cursor |
+| `longPressSplit` | `true` | Press and hold a stack in a container GUI to pick up part of it |
+| `longPressMillis` | `500` | How long the finger has to rest for that |
+| `actionBarTooltips` | `true` | Item tooltips of container GUIs appear on the action bar instead of under the finger |
 | `debugLogging` | `false` | Log every touch event |
 
 ## Build

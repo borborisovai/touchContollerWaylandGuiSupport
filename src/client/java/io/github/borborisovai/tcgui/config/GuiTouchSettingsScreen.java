@@ -24,6 +24,8 @@ public final class GuiTouchSettingsScreen extends Screen {
 	private static final int COLUMN_GAP = 10;
 	private static final int ROW_HEIGHT = 24;
 	private static final int TOP = 36;
+	/** The long press delay slider moves in steps of this many milliseconds. */
+	private static final double LONG_PRESS_STEP = 50.0D;
 
 	private final Screen parent;
 	private final GuiTouchConfig config;
@@ -49,6 +51,9 @@ public final class GuiTouchSettingsScreen extends Screen {
 		addDrawableChild(toggle(left, row, "Tap outside closes GUI", config.tapOutsideCloses, v -> config.tapOutsideCloses = v));
 		addDrawableChild(toggle(right, row, "Held item tooltip", config.heldItemTooltip, v -> config.heldItemTooltip = v));
 		row += ROW_HEIGHT;
+		addDrawableChild(toggle(left, row, "Long press splits stacks", config.longPressSplit, v -> config.longPressSplit = v));
+		addDrawableChild(toggle(right, row, "Tooltips at the action bar", config.actionBarTooltips, v -> config.actionBarTooltips = v));
+		row += ROW_HEIGHT;
 		addDrawableChild(CyclingButtonWidget.<Integer>builder(button -> switch (button) {
 			case 1 -> Text.literal("Right");
 			case 2 -> Text.literal("Middle");
@@ -65,6 +70,10 @@ public final class GuiTouchSettingsScreen extends Screen {
 				v -> config.scrollSensitivity = (float) v, v -> String.format("%.2f", v)));
 		addDrawableChild(slider(right, row, "Drag threshold", 0.0D, 24.0D, config.dragThreshold,
 				v -> config.dragThreshold = v, v -> String.format("%.0f px", v)));
+		row += ROW_HEIGHT;
+		addDrawableChild(slider(left, row, "Long press delay", 200.0D, 1500.0D, config.longPressMillis,
+				v -> config.longPressMillis = (int) (Math.round(v / LONG_PRESS_STEP) * LONG_PRESS_STEP),
+				v -> String.format("%.0f ms", Math.round(v / LONG_PRESS_STEP) * LONG_PRESS_STEP)));
 
 		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.done"), button -> close())
 				.dimensions(this.width / 2 - COLUMN_WIDTH / 2, this.height - 28, COLUMN_WIDTH, 20).build());

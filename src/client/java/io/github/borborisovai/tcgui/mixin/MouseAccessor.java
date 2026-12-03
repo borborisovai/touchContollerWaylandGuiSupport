@@ -12,6 +12,12 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 @Mixin(Mouse.class)
 public interface MouseAccessor {
 	@Accessor("x")
+	double touchcontrollergui$getX();
+
+	@Accessor("y")
+	double touchcontrollergui$getY();
+
+	@Accessor("x")
 	void touchcontrollergui$setX(double x);
 
 	@Accessor("y")

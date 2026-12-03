@@ -9,7 +9,8 @@
 	"client": [
 		"MouseAccessor",
 		"WaylandPlatformMixin",
-		"HandledScreenAccessor"
+		"HandledScreenAccessor",
+		"HandledScreenMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

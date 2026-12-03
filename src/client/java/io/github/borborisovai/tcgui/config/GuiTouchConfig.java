@@ -44,6 +44,12 @@ public final class GuiTouchConfig {
 	public boolean tapOutsideCloses = true;
 	/** Show the tooltip of the item picked up with a finger while it floats on the cursor. */
 	public boolean heldItemTooltip = true;
+	/** Press and hold a stack in a container GUI: a bar above the slot selects how many items to take (Bedrock). */
+	public boolean longPressSplit = true;
+	/** How long the finger has to rest on a stack for that, in milliseconds. */
+	public int longPressMillis = 500;
+	/** Item tooltips of container GUIs appear on the action bar (bottom center) instead of under the finger (Bedrock). */
+	public boolean actionBarTooltips = true;
 	/** Log every touch event (spammy, only for debugging). */
 	public boolean debugLogging = false;
 
@@ -73,7 +79,8 @@ public final class GuiTouchConfig {
 	/** Snapshot of the settings the pointer state machine works with. */
 	public TouchSettings toSettings() {
 		return new TouchSettings(enabled, moveVirtualCursor, twoFingerScroll, scrollSensitivity, clickButton, debugLogging,
-				dragThreshold, tapOutsideCloses, heldItemTooltip, showTouchIndicator);
+				dragThreshold, tapOutsideCloses, heldItemTooltip, showTouchIndicator,
+				longPressSplit, longPressMillis, actionBarTooltips);
 	}
 
 	public void save() {

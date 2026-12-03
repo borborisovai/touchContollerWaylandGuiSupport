@@ -12,7 +12,8 @@ import net.minecraft.item.ItemStack;
 /**
  * Shows the tooltip of the item a finger picked up while it floats on the cursor - the game itself
  * only draws tooltips for the slot under the cursor when nothing is held. Hidden while a finger is
- * down, so it does not flicker over the items a drag spreads.
+ * down, so it does not flicker over the items a drag spreads. Like every item tooltip of a container
+ * GUI it moves to the action bar when that setting is on, see {@link TooltipPlacement}.
  */
 public final class HeldStackTooltipRenderer {
 	private HeldStackTooltipRenderer() {
@@ -40,6 +41,11 @@ public final class HeldStackTooltipRenderer {
 		}
 
 		MinecraftClient client = MinecraftClient.getInstance();
-		context.drawItemTooltip(client.textRenderer, held, mouseX, mouseY);
+		int[] position = TooltipPlacement.actionBarOrVanilla(screen, held);
+		if (position != null) {
+			context.drawItemTooltip(client.textRenderer, held, position[0], position[1]);
+		} else {
+			context.drawItemTooltip(client.textRenderer, held, mouseX, mouseY);
+		}
 	}
 }
