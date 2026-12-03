@@ -4,6 +4,8 @@ import io.github.borborisovai.tcgui.client.MinecraftGuiMouseTarget;
 import io.github.borborisovai.tcgui.config.GuiTouchConfig;
 import io.github.borborisovai.tcgui.input.TouchControllerBridge;
 import io.github.borborisovai.tcgui.input.TouchGuiController;
+import io.github.borborisovai.tcgui.input.TouchSettings;
+import io.github.borborisovai.tcgui.render.HeldStackTooltipRenderer;
 import io.github.borborisovai.tcgui.render.TouchIndicatorRenderer;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -32,11 +34,14 @@ public final class TouchControllerGuiClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		GuiTouchConfig config = GuiTouchConfig.load();
-		TouchGuiController controller = new TouchGuiController(new MinecraftGuiMouseTarget(), config.toSettings());
+		TouchSettings settings = config.toSettings();
+		MinecraftGuiMouseTarget target = new MinecraftGuiMouseTarget(settings);
+		TouchGuiController controller = new TouchGuiController(target, settings);
 		TouchControllerBridge.setHandler(controller);
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> controller.onClientTick());
 		TouchIndicatorRenderer.register(controller, config.showTouchIndicator);
+		HeldStackTooltipRenderer.register(target, controller, config.heldItemTooltip);
 
 		logDiagnostics(config);
 	}

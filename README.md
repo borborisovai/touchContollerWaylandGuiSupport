@@ -24,6 +24,11 @@ replays it as mouse events for the open screen.
    on the open `Screen`; a second finger scrolls (`mouseScrolled`).
 4. The virtual mouse cursor follows the finger (`Mouse#x` / `Mouse#y`), so hover highlights and tooltips work;
    a small ring is drawn at the touch position.
+5. Container screens (inventory, chests, crafting tables, the creative inventory) get the semantics of a mouse,
+   not those of the game's own *Touch Mode*: a tap picks the stack up onto the cursor (its tooltip is shown
+   while it floats), the next tap puts it down, a deliberate drag spreads it like a mouse drag. Vanilla touch
+   mode is not used here because it never picks up on a tap and smears stacks one item at a time when a finger
+   lingers over a slot. Its one good idea is kept: tapping next to the GUI closes it.
 
 A finger that was already down when the screen opened (e.g. the one that pressed a TouchController button which
 opened the inventory) is ignored until released, so it cannot click inside the new GUI.
@@ -48,6 +53,9 @@ opened the inventory) is ignored until released, so it cannot click inside the n
 | `twoFingerScroll` | `true` | Second finger scrolls the widget under the first one |
 | `scrollSensitivity` | `1.0` | Scroll speed, a negative value inverts the direction |
 | `clickButton` | `0` | Emulated mouse button: `0` left, `1` right, `2` middle |
+| `dragThreshold` | `8.0` | Scaled pixels a finger has to travel before its movement counts as a drag (`0` disables) |
+| `tapOutsideCloses` | `true` | Tapping next to a container GUI closes it |
+| `heldItemTooltip` | `true` | Tooltip of the item picked up with a finger while it floats on the cursor |
 | `debugLogging` | `false` | Log every touch event |
 
 ## Build

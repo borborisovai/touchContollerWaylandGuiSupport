@@ -8,6 +8,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -17,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class TouchGuiControllerTest {
 	private static final TouchSettings DEFAULT_SETTINGS =
-			new TouchSettings(true, true, true, 1.0F, 0, false);
+			new TouchSettings(true, true, true, 1.0F, 0, false, 8.0D, true, true);
 
 	private final FakeTarget target = new FakeTarget();
 	private TouchGuiController controller;
@@ -69,6 +70,57 @@ class TouchGuiControllerTest {
 				"cursor 0.5 0.5",
 				"press 200.0 100.0 0",
 				"cursor 0.5 0.5"), target.events);
+	}
+
+	@Test
+	void jitterOfATapDoesNotBecomeADrag() {
+		controller.onPointerTracked(1, 0.5f, 0.5f);
+		// 1/64 of the width = 6.25 scaled px, below the 8 px threshold: only the hover follows the finger.
+		controller.onPointerTracked(1, 0.515625f, 0.5f);
+		controller.onPointerRemoved(1);
+
+		assertEquals(List.of(
+				"cursor 0.5 0.5",
+				"press 200.0 100.0 0",
+				"cursor 0.515625 0.5",
+				"move 206.25 100.0",
+				"release 206.25 100.0 0"), target.events);
+	}
+
+	@Test
+	void dragStartsAtTheThresholdAndCarriesTheWholeMovement() {
+		controller.onPointerTracked(1, 0.5f, 0.5f);
+		assertTrue(controller.isPressing());
+		controller.onPointerTracked(1, 0.515625f, 0.5f);
+		// 12.5 px away from the press: the drag starts and reports the whole distance travelled so far.
+		controller.onPointerTracked(1, 0.53125f, 0.5f);
+		controller.onPointerTracked(1, 0.546875f, 0.5f);
+		controller.onPointerRemoved(1);
+		assertFalse(controller.isPressing());
+
+		assertEquals(List.of(
+				"cursor 0.5 0.5",
+				"press 200.0 100.0 0",
+				"cursor 0.515625 0.5",
+				"move 206.25 100.0",
+				"cursor 0.53125 0.5",
+				"move 212.5 100.0",
+				"drag 212.5 100.0 0 12.5 0.0",
+				"cursor 0.546875 0.5",
+				"move 218.75 100.0",
+				"drag 218.75 100.0 0 6.25 0.0",
+				"release 218.75 100.0 0"), target.events);
+	}
+
+	@Test
+	void dragThresholdCanBeDisabled() {
+		controller = new TouchGuiController(target,
+				new TouchSettings(true, true, true, 1.0F, 0, false, 0.0D, true, true));
+
+		controller.onPointerTracked(1, 0.5f, 0.5f);
+		controller.onPointerTracked(1, 0.515625f, 0.5f);
+
+		assertEquals("drag 206.25 100.0 0 6.25 0.0", target.events.get(target.events.size() - 1));
 	}
 
 	@Test
@@ -130,7 +182,7 @@ class TouchGuiControllerTest {
 	@Test
 	void twoFingerScrollCanBeDisabled() {
 		controller = new TouchGuiController(target,
-				new TouchSettings(true, true, false, 1.0F, 0, false));
+				new TouchSettings(true, true, false, 1.0F, 0, false, 8.0D, true, true));
 
 		controller.onPointerTracked(1, 0.5f, 0.5f);
 		controller.onPointerTracked(2, 0.5f, 0.5f);
@@ -144,7 +196,7 @@ class TouchGuiControllerTest {
 	@Test
 	void virtualCursorMovementCanBeDisabled() {
 		controller = new TouchGuiController(target,
-				new TouchSettings(true, false, true, 1.0F, 0, false));
+				new TouchSettings(true, false, true, 1.0F, 0, false, 8.0D, true, true));
 
 		controller.onPointerTracked(1, 0.5f, 0.5f);
 
@@ -198,7 +250,7 @@ class TouchGuiControllerTest {
 	@Test
 	void disabledModDoesNothing() {
 		controller = new TouchGuiController(target,
-				new TouchSettings(false, true, true, 1.0F, 0, false));
+				new TouchSettings(false, true, true, 1.0F, 0, false, 8.0D, true, true));
 
 		controller.onPointerTracked(1, 0.5f, 0.5f);
 		controller.onPointerRemoved(1);
@@ -209,7 +261,7 @@ class TouchGuiControllerTest {
 	@Test
 	void clickButtonIsClampedToWhatGlfwKnows() {
 		controller = new TouchGuiController(target,
-				new TouchSettings(true, false, true, 1.0F, 9, false));
+				new TouchSettings(true, false, true, 1.0F, 9, false, 8.0D, true, true));
 
 		controller.onPointerTracked(1, 0.5f, 0.5f);
 
