@@ -6,6 +6,7 @@ import io.github.borborisovai.tcgui.input.TouchControllerBridge;
 import io.github.borborisovai.tcgui.input.TouchGuiController;
 import io.github.borborisovai.tcgui.input.TouchSettings;
 import io.github.borborisovai.tcgui.render.HeldStackTooltipRenderer;
+import io.github.borborisovai.tcgui.render.StackSplitBarRenderer;
 import io.github.borborisovai.tcgui.render.TouchIndicatorRenderer;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -66,6 +67,7 @@ public final class TouchControllerGuiClient implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(client -> controller.onClientTick());
 		TouchIndicatorRenderer.register(controller);
 		HeldStackTooltipRenderer.register(target, controller);
+		StackSplitBarRenderer.register(target);
 
 		logDiagnostics(config);
 	}

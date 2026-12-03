@@ -22,15 +22,25 @@ import net.minecraft.item.ItemStack;
  * semantics a tap picks the stack up onto the cursor (and shows its tooltip), the next tap puts
  * it down, and a deliberate drag spreads it like a mouse drag does. What touch mode gets right
  * is kept: tapping next to the GUI closes it.</p>
+ *
+ * <p>The long press of Bedrock (press and hold a stack to take part of it) is implemented by
+ * {@link StackSplitGesture}, which also uses this target to perform its slot clicks.</p>
  */
 public final class MinecraftGuiMouseTarget implements GuiMouseTarget {
+	private final StackSplitGesture split;
 	private TouchSettings settings;
 
 	/** The stack on the cursor was picked up by a finger (not by a real mouse): show its tooltip. */
 	private boolean heldByTouch;
 
+	/** The virtual cursor was last moved by a finger and no physical mouse movement has happened since. */
+	private boolean cursorFromTouch;
+	private double cursorNormX;
+	private double cursorNormY;
+
 	public MinecraftGuiMouseTarget(TouchSettings settings) {
 		this.settings = settings;
+		this.split = new StackSplitGesture(this);
 	}
 
 	public TouchSettings settings() {
@@ -42,12 +52,35 @@ public final class MinecraftGuiMouseTarget implements GuiMouseTarget {
 		this.settings = settings;
 	}
 
+	public StackSplitGesture split() {
+		return split;
+	}
+
 	public boolean isHeldByTouch() {
 		return heldByTouch;
 	}
 
 	public void clearHeldByTouch() {
 		heldByTouch = false;
+	}
+
+	/**
+	 * True while the virtual cursor still sits where a finger left it, i.e. the hover (and with it
+	 * the tooltip) is caused by a touch rather than by the physical mouse.
+	 */
+	public boolean isCursorFromTouch() {
+		if (!cursorFromTouch) {
+			return false;
+		}
+		MinecraftClient client = MinecraftClient.getInstance();
+		if (client.mouse instanceof MouseAccessor accessor) {
+			Window window = client.getWindow();
+			if (accessor.touchcontrollergui$getX() != cursorNormX * window.getWidth()
+					|| accessor.touchcontrollergui$getY() != cursorNormY * window.getHeight()) {
+				cursorFromTouch = false;
+			}
+		}
+		return cursorFromTouch;
 	}
 
 	@Override
@@ -82,8 +115,11 @@ public final class MinecraftGuiMouseTarget implements GuiMouseTarget {
 		}
 
 		Window window = client.getWindow();
-		accessor.touchcontrollergui$setX(clamp01(normX) * window.getWidth());
-		accessor.touchcontrollergui$setY(clamp01(normY) * window.getHeight());
+		cursorNormX = clamp01(normX);
+		cursorNormY = clamp01(normY);
+		accessor.touchcontrollergui$setX(cursorNormX * window.getWidth());
+		accessor.touchcontrollergui$setY(cursorNormY * window.getHeight());
+		cursorFromTouch = true;
 	}
 
 	@Override
@@ -151,6 +187,31 @@ public final class MinecraftGuiMouseTarget implements GuiMouseTarget {
 		if (screen != null) {
 			screen.mouseScrolled(x, y, horizontalAmount, verticalAmount);
 		}
+	}
+
+	@Override
+	public boolean canSplitAt(double x, double y) {
+		return split.canStart(currentScreen(), x, y);
+	}
+
+	@Override
+	public void splitStart(double x, double y) {
+		split.begin(currentScreen(), x, y);
+	}
+
+	@Override
+	public void splitMove(double x, double y) {
+		split.move(x, y);
+	}
+
+	@Override
+	public void splitFinish() {
+		split.finish();
+	}
+
+	@Override
+	public void splitCancel() {
+		split.cancel();
 	}
 
 	/**

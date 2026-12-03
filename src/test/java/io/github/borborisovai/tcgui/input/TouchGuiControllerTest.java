@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class TouchGuiControllerTest {
 	private static final TouchSettings DEFAULT_SETTINGS =
-			new TouchSettings(true, true, true, 1.0F, 0, false, 8.0D, true, true, true);
+			new TouchSettings(true, true, true, 1.0F, 0, false, 8.0D, true, true, true, true, 500, true);
 
 	private final FakeTarget target = new FakeTarget();
 	private TouchGuiController controller;
@@ -29,6 +29,7 @@ class TouchGuiControllerTest {
 		target.screen = new Object();
 		target.overlay = false;
 		target.failOnPress = false;
+		target.splittable = false;
 		controller = new TouchGuiController(target, DEFAULT_SETTINGS);
 	}
 
@@ -115,7 +116,7 @@ class TouchGuiControllerTest {
 	@Test
 	void dragThresholdCanBeDisabled() {
 		controller = new TouchGuiController(target,
-				new TouchSettings(true, true, true, 1.0F, 0, false, 0.0D, true, true, true));
+				new TouchSettings(true, true, true, 1.0F, 0, false, 0.0D, true, true, true, true, 500, true));
 
 		controller.onPointerTracked(1, 0.5f, 0.5f);
 		controller.onPointerTracked(1, 0.515625f, 0.5f);
@@ -125,12 +126,12 @@ class TouchGuiControllerTest {
 
 	@Test
 	void settingsCanBeChangedWhileRunning() {
-		controller.updateSettings(new TouchSettings(false, true, true, 1.0F, 0, false, 8.0D, true, true, true));
+		controller.updateSettings(new TouchSettings(false, true, true, 1.0F, 0, false, 8.0D, true, true, true, true, 500, true));
 		controller.onPointerTracked(1, 0.5f, 0.5f);
 		controller.onPointerRemoved(1);
 		assertEquals(List.of(), target.events);
 
-		controller.updateSettings(new TouchSettings(true, true, true, 1.0F, 2, false, 8.0D, true, true, true));
+		controller.updateSettings(new TouchSettings(true, true, true, 1.0F, 2, false, 8.0D, true, true, true, true, 500, true));
 		controller.onPointerTracked(2, 0.5f, 0.5f);
 		assertEquals("press 200.0 100.0 2", target.events.get(target.events.size() - 1));
 	}
@@ -194,7 +195,7 @@ class TouchGuiControllerTest {
 	@Test
 	void twoFingerScrollCanBeDisabled() {
 		controller = new TouchGuiController(target,
-				new TouchSettings(true, true, false, 1.0F, 0, false, 8.0D, true, true, true));
+				new TouchSettings(true, true, false, 1.0F, 0, false, 8.0D, true, true, true, true, 500, true));
 
 		controller.onPointerTracked(1, 0.5f, 0.5f);
 		controller.onPointerTracked(2, 0.5f, 0.5f);
@@ -208,7 +209,7 @@ class TouchGuiControllerTest {
 	@Test
 	void virtualCursorMovementCanBeDisabled() {
 		controller = new TouchGuiController(target,
-				new TouchSettings(true, false, true, 1.0F, 0, false, 8.0D, true, true, true));
+				new TouchSettings(true, false, true, 1.0F, 0, false, 8.0D, true, true, true, true, 500, true));
 
 		controller.onPointerTracked(1, 0.5f, 0.5f);
 
@@ -262,7 +263,7 @@ class TouchGuiControllerTest {
 	@Test
 	void disabledModDoesNothing() {
 		controller = new TouchGuiController(target,
-				new TouchSettings(false, true, true, 1.0F, 0, false, 8.0D, true, true, true));
+				new TouchSettings(false, true, true, 1.0F, 0, false, 8.0D, true, true, true, true, 500, true));
 
 		controller.onPointerTracked(1, 0.5f, 0.5f);
 		controller.onPointerRemoved(1);
@@ -273,7 +274,7 @@ class TouchGuiControllerTest {
 	@Test
 	void clickButtonIsClampedToWhatGlfwKnows() {
 		controller = new TouchGuiController(target,
-				new TouchSettings(true, false, true, 1.0F, 9, false, 8.0D, true, true, true));
+				new TouchSettings(true, false, true, 1.0F, 9, false, 8.0D, true, true, true, true, 500, true));
 
 		controller.onPointerTracked(1, 0.5f, 0.5f);
 
@@ -295,12 +296,132 @@ class TouchGuiControllerTest {
 		assertDoesNotThrow(() -> controller.onPointerRemoved(1));
 	}
 
+	/** Bedrock's long press: the finger rests on a stack, no click goes out, the split bar takes over. */
+	@Test
+	void longPressOnAStackSplitsItInsteadOfClicking() {
+		target.splittable = true;
+
+		controller.onPointerTracked(1, 0.5f, 0.5f);
+		for (int i = 0; i < 9; i++) {
+			controller.onClientTick();
+		}
+		assertEquals(List.of("cursor 0.5 0.5"), target.events);
+
+		controller.onClientTick();
+		controller.onPointerTracked(1, 0.625f, 0.5f);
+		assertTrue(controller.isSplitting());
+		controller.onPointerRemoved(1);
+
+		assertEquals(List.of(
+				"cursor 0.5 0.5",
+				"splitStart 200.0 100.0",
+				"splitMove 250.0 100.0",
+				"splitFinish"), target.events);
+		assertFalse(controller.isSplitting());
+	}
+
+	/** A finger that lifts before the long press simply tapped: press and release go out together. */
+	@Test
+	void aFingerReleasedBeforeTheLongPressIsATap() {
+		target.splittable = true;
+
+		controller.onPointerTracked(1, 0.5f, 0.5f);
+		controller.onPointerTracked(1, 0.515625f, 0.5f);
+		controller.onPointerRemoved(1);
+
+		assertEquals(List.of(
+				"cursor 0.5 0.5",
+				"cursor 0.515625 0.5",
+				"move 206.25 100.0",
+				"press 200.0 100.0 0",
+				"release 206.25 100.0 0"), target.events);
+	}
+
+	/** A finger that starts dragging before the long press drags: the press goes out where the finger landed. */
+	@Test
+	void aDragBeforeTheLongPressPressesWhereTheFingerLanded() {
+		target.splittable = true;
+
+		controller.onPointerTracked(1, 0.5f, 0.5f);
+		controller.onPointerTracked(1, 0.53125f, 0.5f);
+		for (int i = 0; i < 20; i++) {
+			controller.onClientTick();
+		}
+		controller.onPointerRemoved(1);
+
+		assertEquals(List.of(
+				"cursor 0.5 0.5",
+				"cursor 0.53125 0.5",
+				"press 200.0 100.0 0",
+				"move 212.5 100.0",
+				"drag 212.5 100.0 0 12.5 0.0",
+				"release 212.5 100.0 0"), target.events);
+	}
+
+	@Test
+	void longPressNeedsASplittableStack() {
+		target.splittable = true;
+		controller.onPointerTracked(1, 0.5f, 0.5f);
+		assertEquals("200.0 100.0", target.lastSplitQuery);
+
+		controller.onPointerRemoved(1);
+		target.events.clear();
+		target.splittable = false;
+		controller.onPointerTracked(1, 0.5f, 0.5f);
+		assertEquals("press 200.0 100.0 0", target.events.get(1));
+	}
+
+	@Test
+	void longPressCanBeDisabled() {
+		controller = new TouchGuiController(target,
+				new TouchSettings(true, true, true, 1.0F, 0, false, 8.0D, true, true, true, false, 500, true));
+		target.splittable = true;
+
+		controller.onPointerTracked(1, 0.5f, 0.5f);
+		assertEquals("press 200.0 100.0 0", target.events.get(1));
+	}
+
+	/** The delay is measured in client ticks (50 ms), rounded up. */
+	@Test
+	void longPressDelayIsRoundedUpToWholeTicks() {
+		controller = new TouchGuiController(target,
+				new TouchSettings(true, true, true, 1.0F, 0, false, 8.0D, true, true, true, true, 510, true));
+		target.splittable = true;
+
+		controller.onPointerTracked(1, 0.5f, 0.5f);
+		for (int i = 0; i < 10; i++) {
+			controller.onClientTick();
+		}
+		assertEquals(List.of("cursor 0.5 0.5"), target.events);
+
+		controller.onClientTick();
+		assertEquals("splitStart 200.0 100.0", target.events.get(1));
+	}
+
+	@Test
+	void closingTheScreenDropsTheSplit() {
+		target.splittable = true;
+		controller.onPointerTracked(1, 0.5f, 0.5f);
+		for (int i = 0; i < 10; i++) {
+			controller.onClientTick();
+		}
+
+		target.screen = null;
+		controller.onClientTick();
+		controller.onPointerRemoved(1);
+
+		assertEquals(List.of("cursor 0.5 0.5", "splitStart 200.0 100.0", "splitCancel"), target.events);
+		assertFalse(controller.isSplitting());
+	}
+
 	/** Records every call the controller makes, and can simulate a throwing screen. */
 	private static final class FakeTarget implements GuiMouseTarget {
 		private final List<String> events = new ArrayList<>();
 		private Object screen = new Object();
 		private boolean overlay;
 		private boolean failOnPress;
+		private boolean splittable;
+		private String lastSplitQuery;
 		private Double cursorX;
 		private Double cursorY;
 
@@ -357,6 +478,32 @@ class TouchGuiControllerTest {
 		@Override
 		public void scroll(double x, double y, double horizontalAmount, double verticalAmount) {
 			events.add("scroll " + x + " " + y + " " + horizontalAmount + " " + verticalAmount);
+		}
+
+		@Override
+		public boolean canSplitAt(double x, double y) {
+			lastSplitQuery = x + " " + y;
+			return splittable;
+		}
+
+		@Override
+		public void splitStart(double x, double y) {
+			events.add("splitStart " + x + " " + y);
+		}
+
+		@Override
+		public void splitMove(double x, double y) {
+			events.add("splitMove " + x + " " + y);
+		}
+
+		@Override
+		public void splitFinish() {
+			events.add("splitFinish");
+		}
+
+		@Override
+		public void splitCancel() {
+			events.add("splitCancel");
 		}
 	}
 }

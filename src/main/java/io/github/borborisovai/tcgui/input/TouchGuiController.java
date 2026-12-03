@@ -18,6 +18,13 @@ import java.util.Map;
  *   <li>second finger &rarr; vertical movement becomes {@code Screen.mouseScrolled(x, y, 0, amount)}</li>
  * </ul>
  *
+ * <p>One exception to "press on touch down", the long press of Bedrock ({@link TouchSettings#longPressSplit()}):
+ * when the finger lands on a stack that could be split ({@link GuiMouseTarget#canSplitAt(double, double)}),
+ * the press is held back until it is clear what the touch is - a drag (the press is sent where the finger
+ * landed, then the drag follows), a tap (press and release together when the finger lifts), or a long
+ * press (no mouse events at all; the finger now drives the split bar through the {@code split*} methods
+ * of the target, see {@link StackSplitSelection}).</p>
+ *
  * <p>All fingers are tracked, not only the one that owns the press: a finger that was already
  * down when the screen appeared (for example the one that pressed a TouchController button
  * which opened the inventory) must not produce a click in the newly opened GUI.</p>
@@ -49,6 +56,12 @@ public final class TouchGuiController implements PointerEventHandler {
 	private double lastScaledX;
 	private double lastScaledY;
 	private boolean dragging;
+	/** The press was held back (possible long press) and has not been sent yet. */
+	private boolean pressDeferred;
+	/** Client ticks since the deferred press started. */
+	private int pressTicks;
+	/** The rest became a long press: the finger drives the split bar until it lifts. */
+	private boolean splitting;
 	private int scrollPointer = NO_POINTER;
 	private float scrollLastNormY;
 
@@ -73,6 +86,11 @@ public final class TouchGuiController implements PointerEventHandler {
 	/** True while the finger that owns the emulated mouse press is down. */
 	public boolean isPressing() {
 		return primaryPointer != NO_POINTER;
+	}
+
+	/** True while the finger rests on a stack and drives the split bar instead of the mouse. */
+	public boolean isSplitting() {
+		return splitting;
 	}
 
 	@Override
@@ -119,18 +137,17 @@ public final class TouchGuiController implements PointerEventHandler {
 
 	/**
 	 * Housekeeping once per client tick: a screen may have been replaced or closed while the
-	 * finger is still down (vanilla does not deliver {@code mouseReleased} in that case), and a
-	 * pointer id may never receive its release event.
+	 * finger is still down (vanilla does not deliver {@code mouseReleased} in that case), a
+	 * pointer id may never receive its release event, and a finger that keeps resting on a
+	 * stack turns its touch into a long press.
 	 */
 	public void onClientTick() {
 		if (pressedScreen != null && target.currentScreen() != pressedScreen) {
-			primaryPointer = NO_POINTER;
-			pressedScreen = null;
+			forgetPress();
 		}
 
 		if (primaryPointer != NO_POINTER && !pointers.containsKey(primaryPointer)) {
-			primaryPointer = NO_POINTER;
-			pressedScreen = null;
+			forgetPress();
 		}
 
 		if (scrollPointer != NO_POINTER && !pointers.containsKey(scrollPointer)) {
@@ -141,6 +158,17 @@ public final class TouchGuiController implements PointerEventHandler {
 			releasePrimary();
 			pointers.clear();
 			scrollPointer = NO_POINTER;
+		}
+
+		if (pressDeferred && ++pressTicks >= settings.longPressTicks()) {
+			pressDeferred = false;
+			splitting = true;
+			double x = pressScaledX;
+			double y = pressScaledY;
+			dispatch("splitStart", () -> target.splitStart(x, y));
+			if (settings.debugLogging()) {
+				ModLog.LOGGER.debug("Touch {} became a long press at ({}, {})", primaryPointer, x, y);
+			}
 		}
 	}
 
@@ -153,10 +181,21 @@ public final class TouchGuiController implements PointerEventHandler {
 			pressScaledX = lastScaledX;
 			pressScaledY = lastScaledY;
 			dragging = false;
+			pressTicks = 0;
+			splitting = false;
 			moveVirtualCursor(normX, normY);
 
 			double x = lastScaledX;
 			double y = lastScaledY;
+			if (settings.longPressSplit() && target.canSplitAt(x, y)) {
+				// Maybe a long press: wait and see, the press is sent when the touch shows what it is.
+				pressDeferred = true;
+				if (settings.debugLogging()) {
+					ModLog.LOGGER.debug("Touch {} down on a stack at ({}, {}), press deferred", pointer, x, y);
+				}
+				return;
+			}
+			pressDeferred = false;
 			int button = settings.clampedClickButton();
 			dispatch("mouseClicked", () -> target.press(x, y, button));
 
@@ -170,10 +209,20 @@ public final class TouchGuiController implements PointerEventHandler {
 	}
 
 	private void onPrimaryPointerMoved(Object screen, float normX, float normY) {
-		moveVirtualCursor(normX, normY);
-
 		double x = scaledX(normX);
 		double y = scaledY(normY);
+
+		if (splitting) {
+			// The finger adjusts the split bar; the hover stays on the stack being split.
+			if (x != lastScaledX || y != lastScaledY) {
+				lastScaledX = x;
+				lastScaledY = y;
+				dispatch("splitMove", () -> target.splitMove(x, y));
+			}
+			return;
+		}
+
+		moveVirtualCursor(normX, normY);
 
 		if (pressedScreen != screen) {
 			lastScaledX = x;
@@ -195,6 +244,14 @@ public final class TouchGuiController implements PointerEventHandler {
 			dragging = true;
 			lastScaledX = pressScaledX;
 			lastScaledY = pressScaledY;
+			if (pressDeferred) {
+				// Not a long press after all: the drag begins with the press where the finger landed.
+				pressDeferred = false;
+				double pressX = pressScaledX;
+				double pressY = pressScaledY;
+				int pressButton = settings.clampedClickButton();
+				dispatch("mouseClicked", () -> target.press(pressX, pressY, pressButton));
+			}
 		}
 
 		double deltaX = x - lastScaledX;
@@ -232,15 +289,40 @@ public final class TouchGuiController implements PointerEventHandler {
 		}
 
 		Object screen = pressedScreen;
-		if (settings.enabled() && screen != null && target.currentScreen() == screen) {
+		if (splitting) {
+			if (settings.enabled() && screen != null && target.currentScreen() == screen) {
+				dispatch("splitFinish", target::splitFinish);
+			} else {
+				dispatch("splitCancel", target::splitCancel);
+			}
+		} else if (settings.enabled() && screen != null && target.currentScreen() == screen) {
+			int button = settings.clampedClickButton();
+			if (pressDeferred) {
+				// Neither a drag nor a long press: a tap, pressed and released where the finger was.
+				double pressX = pressScaledX;
+				double pressY = pressScaledY;
+				dispatch("mouseClicked", () -> target.press(pressX, pressY, button));
+			}
 			double x = lastScaledX;
 			double y = lastScaledY;
-			int button = settings.clampedClickButton();
 			dispatch("mouseReleased", () -> target.release(x, y, button));
 		}
 
 		primaryPointer = NO_POINTER;
 		pressedScreen = null;
+		pressDeferred = false;
+		splitting = false;
+	}
+
+	/** The screen went away under the finger: no release reaches it, and a split in progress is dropped. */
+	private void forgetPress() {
+		if (splitting) {
+			dispatch("splitCancel", target::splitCancel);
+		}
+		primaryPointer = NO_POINTER;
+		pressedScreen = null;
+		pressDeferred = false;
+		splitting = false;
 	}
 
 	/**
