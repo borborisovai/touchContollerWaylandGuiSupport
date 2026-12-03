@@ -97,4 +97,4 @@ The log on startup contains:
 
 ## License
 
-LGPL-3.0-or-later, see [LICENSE](LICENSE). The icon is TouchController's icon with a Wayland badge.
+LGPL-3.0-or-later, see [LICENSE](LICENSE). The icon is TouchController's icon with the Wayland logo (Ken Vermette) in the corner.
