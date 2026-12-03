@@ -20,11 +20,7 @@ public final class TouchIndicatorRenderer {
 	private TouchIndicatorRenderer() {
 	}
 
-	public static void register(TouchGuiController controller, boolean enabled) {
-		if (!enabled) {
-			return;
-		}
-
+	public static void register(TouchGuiController controller) {
 		ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) ->
 				ScreenEvents.afterRender(screen).register((screen1, context, mouseX, mouseY, tickDelta) ->
 						render(controller, context)));
@@ -32,7 +28,7 @@ public final class TouchIndicatorRenderer {
 
 	private static void render(TouchGuiController controller, DrawContext context) {
 		Map<Integer, float[]> pointers = controller.getPointers();
-		if (pointers.isEmpty()) {
+		if (pointers.isEmpty() || !controller.settings().showTouchIndicator()) {
 			return;
 		}
 

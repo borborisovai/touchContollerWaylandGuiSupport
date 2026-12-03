@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class TouchGuiControllerTest {
 	private static final TouchSettings DEFAULT_SETTINGS =
-			new TouchSettings(true, true, true, 1.0F, 0, false, 8.0D, true, true);
+			new TouchSettings(true, true, true, 1.0F, 0, false, 8.0D, true, true, true);
 
 	private final FakeTarget target = new FakeTarget();
 	private TouchGuiController controller;
@@ -115,12 +115,24 @@ class TouchGuiControllerTest {
 	@Test
 	void dragThresholdCanBeDisabled() {
 		controller = new TouchGuiController(target,
-				new TouchSettings(true, true, true, 1.0F, 0, false, 0.0D, true, true));
+				new TouchSettings(true, true, true, 1.0F, 0, false, 0.0D, true, true, true));
 
 		controller.onPointerTracked(1, 0.5f, 0.5f);
 		controller.onPointerTracked(1, 0.515625f, 0.5f);
 
 		assertEquals("drag 206.25 100.0 0 6.25 0.0", target.events.get(target.events.size() - 1));
+	}
+
+	@Test
+	void settingsCanBeChangedWhileRunning() {
+		controller.updateSettings(new TouchSettings(false, true, true, 1.0F, 0, false, 8.0D, true, true, true));
+		controller.onPointerTracked(1, 0.5f, 0.5f);
+		controller.onPointerRemoved(1);
+		assertEquals(List.of(), target.events);
+
+		controller.updateSettings(new TouchSettings(true, true, true, 1.0F, 2, false, 8.0D, true, true, true));
+		controller.onPointerTracked(2, 0.5f, 0.5f);
+		assertEquals("press 200.0 100.0 2", target.events.get(target.events.size() - 1));
 	}
 
 	@Test
@@ -182,7 +194,7 @@ class TouchGuiControllerTest {
 	@Test
 	void twoFingerScrollCanBeDisabled() {
 		controller = new TouchGuiController(target,
-				new TouchSettings(true, true, false, 1.0F, 0, false, 8.0D, true, true));
+				new TouchSettings(true, true, false, 1.0F, 0, false, 8.0D, true, true, true));
 
 		controller.onPointerTracked(1, 0.5f, 0.5f);
 		controller.onPointerTracked(2, 0.5f, 0.5f);
@@ -196,7 +208,7 @@ class TouchGuiControllerTest {
 	@Test
 	void virtualCursorMovementCanBeDisabled() {
 		controller = new TouchGuiController(target,
-				new TouchSettings(true, false, true, 1.0F, 0, false, 8.0D, true, true));
+				new TouchSettings(true, false, true, 1.0F, 0, false, 8.0D, true, true, true));
 
 		controller.onPointerTracked(1, 0.5f, 0.5f);
 
@@ -250,7 +262,7 @@ class TouchGuiControllerTest {
 	@Test
 	void disabledModDoesNothing() {
 		controller = new TouchGuiController(target,
-				new TouchSettings(false, true, true, 1.0F, 0, false, 8.0D, true, true));
+				new TouchSettings(false, true, true, 1.0F, 0, false, 8.0D, true, true, true));
 
 		controller.onPointerTracked(1, 0.5f, 0.5f);
 		controller.onPointerRemoved(1);
@@ -261,7 +273,7 @@ class TouchGuiControllerTest {
 	@Test
 	void clickButtonIsClampedToWhatGlfwKnows() {
 		controller = new TouchGuiController(target,
-				new TouchSettings(true, false, true, 1.0F, 9, false, 8.0D, true, true));
+				new TouchSettings(true, false, true, 1.0F, 9, false, 8.0D, true, true, true));
 
 		controller.onPointerTracked(1, 0.5f, 0.5f);
 

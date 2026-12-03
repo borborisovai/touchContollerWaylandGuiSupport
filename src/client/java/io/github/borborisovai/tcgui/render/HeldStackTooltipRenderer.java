@@ -18,11 +18,7 @@ public final class HeldStackTooltipRenderer {
 	private HeldStackTooltipRenderer() {
 	}
 
-	public static void register(MinecraftGuiMouseTarget target, TouchGuiController controller, boolean enabled) {
-		if (!enabled) {
-			return;
-		}
-
+	public static void register(MinecraftGuiMouseTarget target, TouchGuiController controller) {
 		ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) ->
 				ScreenEvents.afterRender(screen).register((screen1, context, mouseX, mouseY, tickDelta) ->
 						render(target, controller, screen1, context, mouseX, mouseY)));
@@ -39,7 +35,7 @@ public final class HeldStackTooltipRenderer {
 			target.clearHeldByTouch();
 			return;
 		}
-		if (controller.isPressing() || !target.isHeldByTouch()) {
+		if (controller.isPressing() || !target.isHeldByTouch() || !target.settings().heldItemTooltip()) {
 			return;
 		}
 
