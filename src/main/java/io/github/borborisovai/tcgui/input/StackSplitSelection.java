@@ -45,9 +45,10 @@ public final class StackSplitSelection {
 	/** The finger moved to {@code x}; the first significant sideways movement freezes the fill. */
 	public int move(double x, double millis) {
 		if (!sliding && Math.abs(x - restX) >= SLIDE_THRESHOLD) {
+			// The slide starts from whatever the fill has reached so far - computed while the fill is still on.
+			slideOriginSelected = rest(millis);
 			sliding = true;
 			slideOriginX = x;
-			slideOriginSelected = rest(millis);
 		}
 		if (sliding) {
 			selected = clamp(slideOriginSelected + (int) Math.round((x - slideOriginX) / slidePixelsPerItem()));
