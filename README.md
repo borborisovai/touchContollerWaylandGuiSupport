@@ -61,7 +61,8 @@ Java is set up the same way as in TouchController: the build runs on **JDK 25** 
 `gradle/gradle-daemon-jvm.properties` tells Gradle to pick an installed one), while the mod itself is compiled
 for **Java 21** (`--release 21`), the version Minecraft 1.21.1 runs on.
 
-Every push to `main` is built and published as a GitHub release tagged `v<mod_version>`; bump `mod_version` in
+Development happens on the `dev` branch (pull requests go there); `main` only receives releases. Every push to
+`main` is built and published as a GitHub release tagged `v<mod_version>`; bump `mod_version` in
 `gradle.properties` to publish a new one.
 
 ## Limitations
